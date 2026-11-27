@@ -579,7 +579,7 @@
   const pierce_logged = {};
   // Sean 2026-11-27: Piercing Shot on high-armor, big-HP targets (AL.shots.should_pierce); one log line per monster type
   function pierce_now(t) {
-    if (!CFG.PIERCING_ENABLED || !t || is_on_cooldown("piercingshot")) return false;
+    if (!CFG.PIERCING_ENABLED || !t || !AL.shots || is_on_cooldown("piercingshot")) return false; // no AL.shots = an older lib is still loaded in this game page (a character reload does not reload the lib; a page refresh does)
     const m = G.monsters[t.mtype];
     if (!m || !G.skills.piercingshot) return false;
     const d = AL.shots.should_pierce(
