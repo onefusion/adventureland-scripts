@@ -215,6 +215,44 @@ AL.runtime = (function () {
       return true;
     };
 
+    // ----- Sean 2026-12-05: runs to town / to the Grinch, fighting back, waiting for the Priest -----
+    // the party's monsters: whoever targets a member of my party (or me), within radius of me
+    R.attackers = function (radius) {
+      const names = R.party_members().map((e) => e.name).concat([CFG.PARTY_LEADER, CFG.TANK_NAME, CFG.PRIEST_NAME, character.name].filter(Boolean));
+      return AL.engage.attackers(parent.entities, names, character, radius);
+    };
+    // true = the leader is running back to town, or to the Grinch's post and I am not there yet: run, fight nothing on the way
+    R.town_bound = function () {
+      const L = S.leader;
+      if (!L || now() - L.at >= CFG.STATE_STALE_MS) return false;
+      if (L.town) return true;
+      const rp = L.rally;
+      if (!rp) return false;
+      if (Object.values(parent.entities || {}).some((e) => e && e.type === "monster" && e.mtype === "grinch" && !e.dead && e.visible !== false)) return false;
+      return character.map !== rp.map || d2(character, rp) > 400;
+    };
+    // may I open fire? false = the Priest is running but not here and neither I nor the leader is being attacked
+    R.priest_ready = function () {
+      if (!CFG.PRIEST_WAIT || !CFG.PRIEST_NAME || character.name === CFG.PRIEST_NAME) return true;
+      if (!S.priest_gate) S.priest_gate = {};
+      const e = parent.entities[CFG.PRIEST_NAME];
+      const seen = e && e.x !== undefined && e.visible !== false ? { map: character.map, x: e.x, y: e.y, rip: !!(e.rip || e.dead) } : null;
+      const told = !!(S.leader && S.leader.priest_on && now() - S.leader.at < CFG.STATE_STALE_MS);
+      const g = AL.engage.priest_gate(S.priest_gate, {
+        t: now(), me: { map: character.map, x: character.x, y: character.y }, priest: seen, online: !!seen || told,
+        attacked: AL.engage.attackers(parent.entities, [character.name, CFG.PARTY_LEADER], null).length > 0,
+        near_px: CFG.PRIEST_NEAR_PX, max_wait_ms: CFG.PRIEST_WAIT_MAX_MS,
+      });
+      if (g.say) say(g.say, "#E1A951");
+      return !g.hold;
+    };
+    // the extra party_state fields both followers read
+    R.state_extra = (d) => ({
+      town: !!d.town,
+      priest_on: !!d.priest_on,
+      rally: d.rally && typeof d.rally === "object" && typeof d.rally.map === "string" ? { map: d.rally.map.slice(0, 40), x: Number(d.rally.x) || 0, y: Number(d.rally.y) || 0 } : null,
+    });
+
     // ---------------------------------------------------- [loot]
     R.free_slots = function () {
       let n = 0;
@@ -356,7 +394,7 @@ AL.runtime = (function () {
       }
       const extra = hooks.report_extra ? hooks.report_extra() : {};
       const msg = Object.assign(
-        { type: "gear_report", cls: character.ctype, stat: { level: character.level, xp: Math.floor(character.xp || 0), max_xp: Math.floor(character.max_xp || 0), free: R.free_slots(), deaths: S.deaths, drops: R.drops_out(), chests: Object.assign({}, chest_stats), gold: Math.floor(character.gold || 0) }, slots },
+        { type: "gear_report", cls: character.ctype, stat: { level: character.level, xp: Math.floor(character.xp || 0), max_xp: Math.floor(character.max_xp || 0), free: R.free_slots(), deaths: S.deaths, drops: R.drops_out(), chests: Object.assign({}, chest_stats), gold: Math.floor(character.gold || 0) }, slots, totals: { str: Number(character.str) || 0, dex: Number(character.dex) || 0, int: Number(character.int) || 0, frequency: Number(character.frequency) || 0 } },
         extra,
         { map: character.map, x: Math.round(character.x), y: Math.round(character.y) }
       );

@@ -27,10 +27,10 @@
 
     // Potions kept in the INVENTORY for deliveries to the Ranger
     // The Merchant stays in town, so he keeps a big surplus for the courier Ranger (up to 3 x 250 per type on a full party refill).
-    STOCK_TARGET: 1000, // buy up to this many of each tier-1 delivery potion (100g each)
-    STOCK_LOW: 500, // go shopping (and withdraw gold first when short) when either tier-1 potion drops below this
-    BOSS_STOCK_TARGET: 2400, // v5: while a boss event is live (Grinch/Snowman on the server) the delivery stock is raised to this (the Rangers burn potions in a long fight; Goodies stands next to the post)
-    BOSS_STOCK_LOW: 1800, // ...and he goes shopping below this
+    STOCK_TARGET: 3000, // buy up to this many of each tier-1 delivery potion (100g each). Sean 2026-12-05: was 1000
+    STOCK_LOW: 1500, // go shopping (and withdraw gold first when short) when either tier-1 potion drops below this
+    BOSS_STOCK_TARGET: 4000, // while a boss event is live (Grinch/Snowman on the server) the delivery stock is raised to this (the Rangers burn potions in a long fight; Goodies stands next to the post)
+    BOSS_STOCK_LOW: 2500, // ...and he goes shopping below this
     POTION_BANK_CAP_PCT: 0.05, // one potion-funding withdrawal never takes more than this share of the bank's gold
     MAX_REQUEST: 1500, // refuse absurd delivery requests
 
@@ -146,6 +146,10 @@
     // --- Compounding accessories (3 identical items + a compound scroll -> 1 item one level higher) ---
     // A failed compound destroys all three items. Every attempt is logged; see COMPOUND notes in the log.
     COMPOUND_ENABLED: true,
+    PROTECT_ENABLED: true, // Sean 2026-12-05: buy the server's paid protection when what it saves on average is more than the fee (lib/protect.js)
+    PROTECT_VALUE_MULT: 2, // value of an item for that sum = game value x this (replacing it costs more than it sells for)
+    PROTECT_MARGIN: 1, // the saving must exceed the fee x this
+    PROTECT_MAX_FEE: 50000000, // never a single fee above this; 0 = no cap
     COMPOUND_DRY_RUN: false, // true = only look: fetch triples, ask the server for the odds, log them, put everything back. Set to false to really compound
     // Need-driven compounding ("ladder"): accessories are compounded for the Rangers, tier by tier. Every Ranger slot (2 rings, 2 earrings,
     // 1 of each other accessory per Ranger) gets a +1 first, then the surplus is compounded to +2 for all slots, then +3, up to the target.

@@ -33,6 +33,7 @@
         cls: character.ctype,
         stat: { level: character.level, xp: Math.floor(character.xp || 0), max_xp: Math.floor(character.max_xp || 0), free: free_slots(), deaths: R.deaths || 0, drops: drops_out(), gold: Math.floor(character.gold || 0), farm: is_leader() ? String(CFG.FARM_MONSTER || "") : "" },
         slots,
+        totals: { str: Number(character.str) || 0, dex: Number(character.dex) || 0, int: Number(character.int) || 0, frequency: Number(character.frequency) || 0 }, // Sean 2026-12-05: with attribute points the totals are far above the gear stats
         map: character.map,
         x: Math.round(character.x),
         y: Math.round(character.y),

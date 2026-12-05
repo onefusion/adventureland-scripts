@@ -170,7 +170,7 @@
     const name = def.name || h.id;
     if (CFG.HUNT_AVOID_TYPES.indexOf(h.id) !== -1)
       return { ok: false, why: name + " is on the avoid list" };
-    if (def.hp > CFG.HUNT_MAX_MONSTER_HP)
+    if (CFG.HUNT_MAX_MONSTER_HP > 0 && def.hp > CFG.HUNT_MAX_MONSTER_HP)
       return {
         ok: false,
         why:

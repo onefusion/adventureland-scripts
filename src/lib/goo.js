@@ -48,8 +48,7 @@ AL.goo = (function () {
     return alive.sort((a, b) => a.dist - b.dist)[0] || null;
   }
 
-  // Sean 2026-11-25: inside the Goo Brawl the Ranger may use 3shot / 5shot (the goos hit for 5 and the Warrior holds rgoo's aggro). This is deliberately here and not in the Ranger's
-  // TRI_SHOT_MONSTERS: fight_tick only runs on the event map, so normal-world goos and every other monster keep the single-target rule.
+  // Sean 2026-11-25: inside the Goo Brawl the Ranger may use 3shot / 5shot (the goos hit for 5 and the Warrior holds rgoo's aggro).
   const MULTI_MIN_MP_PCT = 0.4, MULTI_MIN_MP_3 = 200, MULTI_MIN_MP_5 = 320;
   // inr = the monsters in attack range (objects with .e), t = the picked target (always shot first); returns { skill, targets } (entities) or null for a plain attack
   function multishot_plan(inr, t, level, mp, max_mp) {

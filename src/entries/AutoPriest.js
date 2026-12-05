@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect) {
     game_log("[Priest] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Priest"), slot: AL.config.for_script("Priest").SELF_CODE_SLOT, restart: AutoPriestV5 }), 60000);
     return;
@@ -73,6 +73,8 @@ try {
     TANK_FOLLOW: true, // v5 (Sean 2026-11-18 17:03): stay with the Warrior (TANK_NAME) when he moves up to a monster, so her heals reach him; the leader is followed only when the Warrior is not known (not in view, no fresh report, other map)
     TANK_NEAR_PX: 80, // walk to the Warrior when farther than this (kept under her heal range)
     TANK_POS_FRESH_MS: 6000, // a position the Warrior reported by message counts this long
+    AUTO_ATTRIBUTES: "int", // new attribute points go here; "" = leave them
+    FIGHT_BACK: true, // a monster that targets anybody in the party is her target too
     FOLLOW_FAR_PX: 160, // farther than this from the leader -> walk to him (the Priest's heal range is about 120)
     FOLLOW_SPREAD_PX: 60, // random offset around the leader so the party does not stack on one pixel
     STAY_ON_TRIP: false, // Sean 2026-11-20: false = follow the leader everywhere, to town on his junk / potion trips too (alone they do too little damage to stay and fight at the farm); true = the old behaviour (stay at the farm position he reports)
@@ -160,6 +162,7 @@ try {
   const LEAD = AL.lead.create(Object.assign(AL.config.lead_env(character.name, "priest"), { CFG, say, alive, busy: () => AL.lead.fight_near([CFG.PARTY_LEADER, CFG.TANK_NAME].filter(Boolean), 500), hooks: { reload: () => AL.reengage({ say, slot: CFG.SELF_CODE_SLOT, restart: AutoPriestV5 }) } })); // stage 4: hello heartbeats, hand-over messages, Hold from the lead
   setInterval(() => { try { LEAD.tick(); } catch (e) {} }, 5000);
   AL.goo.start({ say, alive, cls: "priest" }); // Goo Brawl (Sean 2026-11-23)
+  if (CFG.AUTO_ATTRIBUTES) AL.attrs.start({ stat: CFG.AUTO_ATTRIBUTES, say, alive, busy: () => R.attackers(600).length > 0 }); // Sean 2026-12-05
   character.on("cm", function (m) {
     if (!alive()) return;
     try {
@@ -201,6 +204,7 @@ try {
         wiggle: !!d.wiggle, // the Grinch is listed near the post: walk a small circle while he is not in view
         trip: !!d.trip, // the leader is on a town trip: stay at the field position he reports (farm) and keep fighting
         farm: d.farm && typeof d.farm === "object" && str(d.farm.map) ? { map: str(d.farm.map), x: Number(d.farm.x) || 0, y: Number(d.farm.y) || 0 } : null,
+        ...R.state_extra(d),
       };
     } catch (e) {}
   });
@@ -302,7 +306,10 @@ try {
     const le = leader_entity();
     const fz = S.focus && S.focus.id && now() - S.focus.at < 5000 ? parent.entities[S.focus.id] : null;
     const fz_ok = fz && fz.type === "monster" && !fz.dead && !fz.rip && fz.visible !== false ? fz : null;
-    const target = grinch ? grinch : fz_ok ? fz_ok : le && le.target ? parent.entities[le.target] : null;
+    if (R.town_bound()) return false; // Sean 2026-12-05: running back to town / to the Grinch: heals only (above)
+    const hit = CFG.FIGHT_BACK ? AL.engage.first_attacker(R.attackers(600).filter(in_range), in_range, null) : null; // whoever attacks the party is the task
+    const lead_target = le && le.target ? parent.entities[le.target] : null;
+    const target = grinch ? grinch : fz_ok && fz_ok.target ? fz_ok : hit ? hit : fz_ok ? fz_ok : lead_target;
     const fighting = !!target && target.type === "monster" && !target.dead && target.visible !== false;
     const curse_def = (G.skills && G.skills.curse) || null;
     if (

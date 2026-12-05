@@ -1,8 +1,8 @@
   // ============================== FEAR, DEATH POST-MORTEM, DEATH CIRCUIT-BREAKER (2026-11-27) ==============================
   // Sean 2026-11-27: fear-aware targeting and a death circuit-breaker. AL.safety (lib/safety.js) does the counting and is unit-tested; this is the Ranger's part.
   // - FEAR: more monsters on a character than its courage (Ranger 2) = damage x0.6 / x0.4 / x0.2 and slower (stock rule). Every Ranger counts the monsters that target him
-  //   every 2 s and prints "FEAR: ..." when it starts, every 30 s while it lasts and when it ends (with the worst count). While more than FEAR_BLOCK_MULTISHOT_AT monsters are on him
-  //   3shot/5shot are not used (they pull 3-5 more), and while he is over his courage he shoots the weakest monster that is on him first (the pressure drops soonest);
+  //   every 2 s and prints "FEAR: ..." when it starts, every 30 s while it lasts and when it ends (with the worst count). Since 2026-12-05 3shot/5shot are held only when
+  //   the monsters that would survive the volley and come to him exceed his courage (lib/engage.js), and while he is over his courage he shoots the weakest monster that is on him first (the pressure drops soonest);
   //   the Warrior's focus target and boss / priority targets still come first.
   // - POST-MORTEM: the leader prints a "DEAD: ..." line for every death: where, what the party was doing, how many monsters were on the dead one and his HP in the last seconds.
   // - BREAKER: BREAKER_MAX_INCIDENTS death incidents (a wipe is one) inside BREAKER_WINDOW_MS (boss-event and forced-farm deaths do not count) start SAFE MODE for BREAKER_HOLD_MS:

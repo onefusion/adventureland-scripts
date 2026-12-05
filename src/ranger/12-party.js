@@ -66,6 +66,9 @@
               bees: !!R.bees_only,
               force: R.force ? R.force.type : null,
               wiggle: !!R.wiggle,
+              town: town_bound(), // Sean 2026-12-05: on a run back to town / to the Grinch: the party runs along and fights nothing on the way
+              rally: rally_point(), // the post of a boss fought in town (the Grinch)
+              priest_on: !!(R.levels[CFG.PRIEST_NAME] && now() - R.levels[CFG.PRIEST_NAME].at < 20000), // the Priest is running (the Warrior waits for her)
               types: goal ? [] : (CFG.TARGET_TYPES || []).slice(0, 5), // what the Warrior may pull when nothing is fighting yet
             })
           );

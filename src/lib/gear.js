@@ -144,11 +144,30 @@ AL.gear = (function () {
       const base = CFG.GEAR_WEIGHTS.dex;
       const mult = Number(CFG.DEX_WEIGHT_MULT) > 0 ? Number(CFG.DEX_WEIGHT_MULT) : 1;
       if (!CFG.DEX_AUTO_WEIGHT) return base * mult;
+      return mult * this.dex_attack_weight(base) + this.dex_speed_weight();
+    }
+    // 2026-12-05: with totals in the report, a dex point is also attack speed (the server adds 1/925 attacks/s per point above 160)
+    dex_speed_weight() {
+      const t = this.totals();
+      if (!t || !(t.frequency > 0) || !(t.dex > 160)) return 0;
+      return ((100 / 925 / t.frequency) * this.damage_ref()) / 100;
+    }
+    totals() {
+      const lg = this.env.lead_gear;
+      return (lg && lg.totals && lg.totals.dex > 0 && lg.totals) || null;
+    }
+    // one percent of damage per point of the attack speed stat: measured config value, or from the reported attacks/s
+    freq_pct() {
+      const t = this.totals();
+      return t && t.frequency > 0 ? 1 / t.frequency : this.CFG.FREQ_PCT_PER_POINT;
+    }
+    dex_attack_weight(base) {
+      const CFG = this.CFG;
       const lg = this.env.lead_gear;
       const w = lg && lg.slots && lg.slots.mainhand;
       const def = w && this.G.items[w.name];
-      if (!def) return base * mult;
-      return mult * Math.max(base, (CFG.GEAR_WEIGHTS.attack * this.prop_at(def, w.level, "attack")) / 20);
+      if (!def) return base;
+      return Math.max(base, (CFG.GEAR_WEIGHTS.attack * this.prop_at(def, w.level, "attack")) / 20);
     }
     // What one percent of the Ranger's damage is worth in score points: weapon attack x (1 + worn dex / 20) x the attack weight.
     damage_ref() {
@@ -161,6 +180,8 @@ AL.gear = (function () {
     }
     // (1 + worn dex / 20): what the game multiplies a weapon's attack by (attack = weapon attack x main stat / 20)
     dex_mult() {
+      const t = this.totals();
+      if (t) return t.dex / 20; // 2026-12-05: attack = weapon attack x total dex / 20 (attribute points included)
       const lg = this.env.lead_gear;
       const g = lg && lg.slots;
       let dex = 0;
@@ -228,7 +249,7 @@ AL.gear = (function () {
       }
       // attack speed: every point is a percentage of all his damage (the weapon type's own bonus counts too: crossbow -36)
       const fq = this.prop_at(def, level, "frequency") + (wb.frequency || 0);
-      if (fq) score += (fq * CFG.FREQ_PCT_PER_POINT * this.damage_ref()) / 100;
+      if (fq) score += (fq * this.freq_pct() * this.damage_ref()) / 100;
       // armor piercing: the damage it adds against CFG.APIERCING_ARMOR_REF (crossbow +120 from its weapon type)
       const ap = this.prop_at(def, level, "apiercing") + (wb.apiercing || 0);
       if (ap) score += (this.apiercing_pct(ap) * this.damage_ref()) / 100;
@@ -258,6 +279,10 @@ AL.gear = (function () {
         wd && sup.main_from_weapon !== false ? ((sup.weights.attack || 0) * this.prop_at(wd, w.level, "attack")) / 20 : 0
       );
     }
+    main_total(who) {
+      const rep = this.env.gears && this.env.gears[who];
+      return Number(rep && rep.totals && rep.totals[this.profile.main]) || 0;
+    }
     set_weight(p, main_w) {
       const sup = this.profile;
       return p === sup.main ? main_w : sup.weights[p] || 0;
@@ -279,7 +304,9 @@ AL.gear = (function () {
           v += sc_pts; // a scroll applied (or one that could be)
           this.trace(name + ": +" + sc_pts + " " + sc_stat + " counted from a scroll");
         }
-        score += v * (p === sup.main ? main_w : sup.weights[p]);
+        // 2026-12-05: a class whose attack comes from the weapon (Priest): a weapon's attack is multiplied by the total main stat / 20
+        const tot = p === "attack" && def.type === "weapon" && sup.main_from_weapon !== false ? this.main_total(opts.who) : 0;
+        score += v * (p === sup.main ? main_w : sup.weights[p]) * (tot > 20 ? tot / 20 : 1);
       }
       return score + this.set_credit(name, def, opts, main_w); // set bonuses (the stats weighted like the character's own)
     }

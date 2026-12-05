@@ -521,13 +521,17 @@
         (x.level || 0) === (g.item.level || 0) + 1 &&
         (x.p || "") === (g.item.p || "");
       const made_before = bag_list(lvl_up).length;
+      const prot = await protect_plan("compound", { items: [a, b, c], scroll_num: si, clevel: g.item.level || 0 }, g.item.name, g.item.level || 0, async () => {
+        const at = find_npc(CFG.COMPOUND_UPGRADE_NPC);
+        if (at) await travel({ map: at.map, x: at.x, y: at.y }, 0, "compounding next to the upgrade NPC");
+      });
       S.compound_attempts++;
-      const res = await call(() => compound(a, b, c, si, null));
+      const res = await call(() => (prot ? protect_client().submit("compound", prot) : compound(a, b, c, si, null)));
       await call(() =>
         wait_for(
           () =>
             bag_list(lvl_up).length > made_before ||
-            bag_list((x) => comp_key(x) === g.key).length <= slots.length - 3,
+            bag_list((x) => comp_key(x) === g.key).length <= slots.length - (prot ? 1 : 3),
           6000
         )
       );
@@ -547,6 +551,8 @@
             ? "SUCCESS"
             : res.failed
             ? "FAILED (" + res.reason + ")"
+            : prot
+            ? "failed, protected: 2 of the 3 items came back"
             : "LOST the 3 items") +
           " - " +
           tag +

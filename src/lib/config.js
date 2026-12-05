@@ -24,7 +24,7 @@ AL.config = (function () {
     update: { enabled: true, repo: "onefusion/adventureland-scripts", branch: "main", check_ms: 5 * 60000, min_gap_ms: 30 * 60000, window_ms: 5 * 60000, merchant_force_ms: 3 * 60000, follower_force_ms: 2 * 60000 }, // GitHub auto-update (2026-11-21): the lead and the Merchant read dist/version.json every check_ms and reload when the build differs
     auto_reload: { build: true, lib: true, idle: true, idle_ms: 15 * 60000, min_gap_ms: 60 * 60000 }, // Sean 2026-11-21: reload requests (never mid-fight): build / lib id differs from the lead's, or nothing changed for idle_ms. The same cause fires at most once per min_gap_ms
     merchant_autostart: { enabled: true, max_tries: 3, retry_ms: 60000, grace_ms: 30000 }, // the lead starts the Merchant if he is not running: at most max_tries attempts, stops for good when he is up or a start fails
-    test_mode: { enabled: true, max_scroll_gold: 2000000 }, // Sean 2026-12-05: data gathering only, normal automation off in all four scripts (lib/testmode.js). Set enabled: false to go back
+    test_mode: { enabled: false, max_scroll_gold: 2000000 }, // Sean 2026-12-05: enabled: true = data gathering only, normal automation off in all four scripts (lib/testmode.js)
     can_lead: { ranger: true, warrior: false, priest: false }, // the Warrior and the Priest lead only after the focus/activities logic is shared (later stage)
   };
   const names = (a) => a.map((x) => x.name);
@@ -112,6 +112,7 @@ AL.config = (function () {
         PARTY_MEMBERS: names(roster.followers),
         PARTY_ACCEPT_FROM: roster.merchant_in_party ? roster.merchant.name : roster.leader.name,
         TANK_NAME: roster.warrior.name,
+        PRIEST_NAME: roster.priest.name,
         PARTY_SUPPORT: [roster.priest.name, roster.warrior.name],
         PARTY_SUPPORT_SLOTS: { [roster.priest.name]: roster.priest.slot, [roster.warrior.name]: roster.warrior.slot },
         PRIEST_CODE_SLOT: roster.priest.slot,
@@ -127,6 +128,7 @@ AL.config = (function () {
     },
     Warrior() {
       return Object.assign(support_view(roster.warrior.slot), {
+        PRIEST_NAME: roster.priest.name,
         BAG_SHARE_TO: roster.priest.name,
         FOCUS_TO: [roster.leader.name].concat(names(roster.followers), [roster.priest.name]), // who hears which monster is the focus target
       });

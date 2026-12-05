@@ -158,8 +158,12 @@
           if (d.bag && typeof d.bag === "object")
             for (const k of Object.keys(d.bag).slice(0, 10))
               if (k.length <= 40) bag[k] = clamp_int(d.bag[k], 0, 99);
+          const totals = {};
+          if (d.totals && typeof d.totals === "object")
+            for (const k of ["str", "dex", "int", "frequency"]) if (Number(d.totals[k]) > 0) totals[k] = Math.min(100000, Number(d.totals[k]));
           const rep_ = {
             slots,
+            totals,
             bag,
             map: String(d.map || "main"),
             x: Number(d.x),

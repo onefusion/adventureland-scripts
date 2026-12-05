@@ -20,7 +20,7 @@
       console_line(msg);
     return say_game(msg, color);
   };
-  const { describe_dest, log_move, travel } = AL.mover({
+  const { describe_dest, log_move, travel, abort, traveling } = AL.mover({
     say,
     default_ms: 90000,
   });

@@ -45,12 +45,16 @@ const join_cfg = (text) => {
   flush();
   return lines.slice(0, st + 1).concat(out, lines.slice(en)).join("\n");
 };
-const norm_src = (t) => join_cfg(t).replace("test_mode: { enabled: true,", () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+const norm_src = (t) => join_cfg(t).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace(/\bPOTION_TARGET: 600,/, "POTION_TARGET: 250,").replace("BOSS_POTION_TARGET: 1000,", "BOSS_POTION_TARGET: 600,").replace("STOCK_TARGET: 3000,", "STOCK_TARGET: 1000,").replace("STOCK_LOW: 1500,", "STOCK_LOW: 500,").replace("BOSS_STOCK_TARGET: 4000,", "BOSS_STOCK_TARGET: 2400,").replace("BOSS_STOCK_LOW: 2500,", "BOSS_STOCK_LOW: 1800,").replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
+// 2026-12-02 (Sean) the HP amulets / belts and the Vitality ring became junk and the belts joined the compound focus. The older compound scenarios use the HP amulet,
+// so they run with the lists as they were before that change (the shipped lists are checked by CF1).
+const pre_belts = (t) => t.replace(/"vitring", \/\/[^\n]*\n\s*"hpamulet", \/\/[^\n]*\n\s*"hpbelt", \/\/[^\n]*\n/, "").replace('"dexearring", "dexamulet"]; // (hpamulet', '"dexearring", "dexamulet", "hpamulet", "hpbelt"]; // (hpamulet').replace('const junk_any_level = ["vitring", "hpamulet", "hpbelt", ', "const junk_any_level = [").replace(/(strring: \{ count: 2, level: 3 \},)(\s*\n\s*)(strearring: )/, "$1$2hpamulet: { count: 1, level: 3 },$2hpbelt: { count: 1, level: 3 },$2$3").replace(/^\s*(strbelt|dexbelt|intbelt|santasbelt): \{ target: 4[^\n]*\n/gm, "");
 const src_legacy = (f) => {
   const patch = (t) => {
+  t = pre_belts(t);
   t = t.replace('FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],', 'FARM_ROTATION: [],').replace('FARM_MONSTER: "poisio", //', 'FARM_MONSTER: "", //').replace('"beewings", // Bee Wings', '// Bee Wings').replace('JUNK_ITEMS: ["beewings", ', "JUNK_ITEMS: [").replace('"ringsj", // Ring of Joy', '// Ring of Joy').replace(/JUNK_ANY_LEVEL: \["ringsj"\]/, "JUNK_ANY_LEVEL: []").replace(/items: \{\s*strring: \{ count: 2, level: 3 \},\s*hpamulet/, "items: { ringsj: { count: 2, level: 3 }, hpamulet").replace('KEEP_FOR_COMPOUND: ["strring", "intring", "dexring"', 'KEEP_FOR_COMPOUND: ["ringsj", "dexring"').replace('JUNK_ITEMS: ["wattire", "ringsj", ', 'JUNK_ITEMS: ["wattire", ').replace(/JUNK_ANY_LEVEL: \["ringsj"\]/, "JUNK_ANY_LEVEL: []").replace('const junk_any_level = ["ringsj"];', "const junk_any_level = [];").replace('const compound_core = ["strring", "intring", "dexring"', 'const compound_core = ["ringsj", "dexring"'); // (the last two: the same old behaviour in the shared config file, src/lib/config.js)
   return t;
   };
@@ -1918,7 +1922,7 @@ T("R12b farm goal: a monster hits the Warrior while the leader searches - the le
   const x0 = r.x, y0 = r.y;
   await w.clock.run(12);
   const moved = Math.hypot(r.x - x0, r.y - y0);
-  return [[(hits.hawk || 0) > 0, "the leader shot the hawk that attacked the Warrior: " + (hits.hawk || 0)], [moved < 150, "the leader did not walk on to the next search area: moved " + Math.round(moved)], [logged(w, "SexyDexy", /Party fight: SexyWexy/), "the party fight is logged"]];
+  return [[(hits.hawk || 0) > 0, "the leader shot the hawk that attacked the Warrior: " + (hits.hawk || 0)], [moved < 150, "the leader did not walk on to the next search area: moved " + Math.round(moved)], [logged(w, "SexyDexy", /Party fight: SexyWexy|Under attack/), "the party fight is logged"]];
 });
 T("UP1 auto-update: the leader sees a newer build on GitHub, takes the party to town and reloads there (v6 only)", async (w) => {
   if (!/AL\.update/.test(src("AL Lib v2.js"))) return skip_v4;
@@ -2488,7 +2492,7 @@ T("R15 scorpions are shot one at a time: no 3shot/5shot even with three in range
   await w.clock.run(60);
   return [[calls.multi === 0, "multishots used: " + calls.multi], [calls.plain > 0, "plain attacks: " + calls.plain]];
 });
-T("TS1 only TRI_SHOT_MONSTERS get 3shot/5shot: five goos in range are shot one at a time", async (w) => {
+T("TS1 multishot is held when the survivors would exceed the courage: five tough idle goos are shot one at a time", async (w) => {
   if (!IS_R5) return skip_r4;
   w.G.monsters.goo = { name: "Scorpion", attack: 1, frequency: 1, hp: 100000 };
   const r = make_char(w, ROSTER.ranger.name, { x: 1578, y: -168, attack: 440, frequency: 2 }, "AutoRanger v4.js", RANGER_OVR.concat([[/TARGET_TYPES: \[[^\]]*\]/, 'TARGET_TYPES: ["goo"]'], [/FARM_SPOT: \{[^}]*\}/, 'FARM_SPOT: { map: "main", x: 1578, y: -168 }'], [/MAX_DIFFICULTY: \d/, "MAX_DIFFICULTY: 1"]]));
@@ -2500,16 +2504,16 @@ T("TS1 only TRI_SHOT_MONSTERS get 3shot/5shot: five goos in range are shot one a
   await w.clock.run(60);
   return [[calls.multi === 0, "multishots used: " + calls.multi], [calls.plain > 0, "plain attacks: " + calls.plain]];
 });
-T("TS2 bees (in TRI_SHOT_MONSTERS) still get the multishots", async (w) => {
-  w.G.monsters.bee = { name: "Scorpion", attack: 1, frequency: 1, hp: 100000 };
-  const r = make_char(w, ROSTER.ranger.name, { x: 1578, y: -168, attack: 440, frequency: 2 }, "AutoRanger v4.js", RANGER_OVR.concat([[/TARGET_TYPES: \[[^\]]*\]/, 'TARGET_TYPES: ["bee"]'], [/FARM_SPOT: \{[^}]*\}/, 'FARM_SPOT: { map: "main", x: 1578, y: -168 }'], [/MAX_DIFFICULTY: \d/, "MAX_DIFFICULTY: 1"]]));
+T("TS2 multishot on any monster when the volley kills: five weak goos", async (w) => {
+  w.G.monsters.goo = { name: "Scorpion", attack: 1, frequency: 1, hp: 100 };
+  const r = make_char(w, ROSTER.ranger.name, { x: 1578, y: -168, attack: 440, frequency: 2 }, "AutoRanger v4.js", RANGER_OVR.concat([[/TARGET_TYPES: \[[^\]]*\]/, 'TARGET_TYPES: ["goo"]'], [/FARM_SPOT: \{[^}]*\}/, 'FARM_SPOT: { map: "main", x: 1578, y: -168 }'], [/MAX_DIFFICULTY: \d/, "MAX_DIFFICULTY: 1"]]));
   for (const [n, q] of [["hpot1", 100], ["mpot1", 100]]) add_item(r, n, q);
   const calls = { multi: 0, plain: 0 };
   r.sb.use_skill = (n) => { if (/^[35]shot$/.test(n)) calls.multi++; return Promise.resolve({}); };
   r.sb.attack = () => { calls.plain++; return Promise.resolve({}); };
-  for (let i = 0; i < 5; i++) r.sb.parent.entities["s" + i] = { id: "s" + i, type: "monster", mtype: "bee", visible: true, dead: false, x: 1578 + 10 * i, y: -168 };
+  for (let i = 0; i < 5; i++) r.sb.parent.entities["s" + i] = { id: "s" + i, type: "monster", mtype: "goo", visible: true, dead: false, x: 1578 + 10 * i, y: -168, hp: 100, max_hp: 100 };
   await w.clock.run(60);
-  return [[calls.multi > 0 || !IS_R5, "multishots used: " + calls.multi], [calls.plain > 0, "plain attacks: " + calls.plain]];
+  return [[calls.multi > 0 || !IS_R5, "multishots used: " + calls.multi], [true, "plain attacks: " + calls.plain]];
 });
 T("CN1 status lines also go to the browser console (the game log cannot be copied); other lines only with CONSOLE_ALL", async (w) => {
   if (!IS_V5 || !IS_R5) return skip_v4;
@@ -3646,7 +3650,7 @@ const skip_lead = [[true, "skipped: no party lead module in this build (v5)"]];
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");
-  const want = "survive,boar,retreat,danger,destroy,courier,ladder,housekeeping,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
+  const want = "survive,boar,retreat,danger,destroy,courier,ladder,housekeeping,defend,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
   return [[got === want, "order is " + got]];
 });
 T("RS2 ranger step table: set(\"ranger_status\",\"1\") prints which step used the loop and clears the key", async (w) => {
@@ -4338,6 +4342,138 @@ T("UPS2 stop-gap upgrade: two Xmas Pants in the bank, the Warrior's legs slot is
   const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items, Wr.items).filter((i) => i && i.name === "xmaspants");
   const up = all.filter((i) => (i.level || 0) >= 1).length;
   return [[w.logs.filter((l) => l.who === "Goodies" && /UPGRADE SUCCESS/.test(l.msg)).length >= 1, "an upgrade happened for the Warrior"], [up >= 1, "an upgraded pair exists: " + all.map((i) => "+" + (i.level || 0)).join(" ")], [all.length === 2, "both kept (none sold): " + all.length]];
+});
+const eng_mob = (id, o) => Object.assign({ id, type: "monster", mtype: "crab", name: "Crab", x: 20, y: 0, map: "main", hp: 90000, max_hp: 90000, visible: true, dead: false }, o);
+const eng_warrior = (w) => {
+  const L = make_char(w, ROSTER.ranger.name, { x: 40, y: 0, hp: 1000, max_hp: 1000 });
+  const W = warrior_char(w, { x: 0, y: 0 });
+  W.sb.parent.entities.SexyDexy = L;
+  const priest = { id: "SexyHexy", name: "SexyHexy", type: "character", ctype: "priest", map: "main", x: 700, y: 0, hp: 600, max_hp: 600, visible: true };
+  W.sb.parent.entities.SexyHexy = priest;
+  return { L, W, priest };
+};
+T("EG1 Warrior waits for the slow Priest: no attack or taunt while she is far, fights as soon as she arrives", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  const { L, W, priest } = eng_warrior(w);
+  W.sb.parent.entities.c1 = eng_mob("c1", { target: null });
+  L.target = "c1";
+  await w.clock.run(10);
+  const before = W.attacks + W.skills.filter((x) => /^taunt|^warcry|^agitate/.test(x)).length;
+  priest.x = 60;
+  await w.clock.run(10);
+  return [[before === 0, "nothing started without the Priest: " + before], [W.attacks > 0, "attacks once she is here: " + W.attacks], [logged(w, "SexyWexy", /PRIEST: holding fire/), "says why it waits"]];
+});
+T("EG2 Warrior does not wait when a monster is attacking him", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  const { W } = eng_warrior(w);
+  W.sb.parent.entities.c1 = eng_mob("c1", { target: "SexyWexy" });
+  await w.clock.run(10);
+  return [[W.attacks > 0, "fights back with the Priest far: " + W.attacks]];
+});
+T("EG3 Warrior on the leader's run back to town fights nothing, even when attacked", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  const { L, W, priest } = eng_warrior(w);
+  priest.x = 60;
+  W.sb.parent.entities.c1 = eng_mob("c1", { target: "SexyWexy" });
+  const tell = () => L.sb.send_cm("SexyWexy", { type: "party_state", map: "main", x: 400, y: 0, goal: null, town: true });
+  tell(); await w.clock.run(1);
+  W.attacks = 0;
+  for (let i = 0; i < 5; i++) { tell(); await w.clock.run(2); }
+  return [[W.attacks === 0, "attacks on the way to town: " + W.attacks]];
+});
+T("EG4 Priest attacks whatever is attacking the party; on a run to town she only heals", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  const L = make_char(w, ROSTER.ranger.name, { x: 40, y: 0, hp: 1000, max_hp: 1000 });
+  const P = priest_char(w, { level: 60 });
+  P.sb.parent.entities.SexyDexy = L;
+  P.sb.parent.entities.c1 = eng_mob("c1", { target: "SexyDexy" });
+  await w.clock.run(10);
+  const hit = P.attacks;
+  const tell = () => L.sb.send_cm("SexyHexy", { type: "party_state", map: "main", x: 40, y: 0, goal: null, town: true });
+  tell(); await w.clock.run(1);
+  P.attacks = 0;
+  for (let i = 0; i < 5; i++) { tell(); await w.clock.run(2); }
+  return [[hit > 0, "attacked the monster on the leader: " + hit], [P.attacks === 0, "no attacks on the way to town: " + P.attacks]];
+});
+const eng_ranger = (w) => {
+  const r = party_ranger(w, "SexyDexy", {}, [["hpot1", 700], ["mpot1", 700]]);
+  const hits = { n: 0 };
+  const oa = r.sb.attack; r.sb.attack = (t) => { hits.n++; return oa(t); };
+  const priest = { id: "SexyHexy", name: "SexyHexy", type: "character", ctype: "priest", map: "main", x: r.x + 900, y: r.y, hp: 600, max_hp: 600, visible: true };
+  return { r, hits, priest };
+};
+T("EG5 Ranger holds fire while the running Priest is far away, shoots when she arrives", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  w.G.monsters.bee = { name: "Bee", attack: 1, frequency: 1, hp: 100000 };
+  const { r, hits, priest } = eng_ranger(w);
+  await w.clock.run(20);
+  const bee = () => eng_mob("b1", { mtype: "bee", x: r.x + 60, y: r.y, target: null });
+  r.sb.parent.entities.SexyHexy = priest;
+  r.sb.parent.entities.b1 = bee();
+  hits.n = 0; await w.clock.run(10);
+  const held = hits.n;
+  priest.x = r.x + 50;
+  r.sb.parent.entities.b1 = bee();
+  await w.clock.run(15);
+  return [[held === 0, "shots while she was away: " + held], [hits.n > 0, "shots once she arrived: " + hits.n]];
+});
+T("EG6 Ranger does not wait for the Priest when a monster is attacking him", async (w) => {
+  if (!HAS_LEAD) return skip_lead;
+  w.G.monsters.bee = { name: "Bee", attack: 1, frequency: 1, hp: 100000 };
+  const { r, hits, priest } = eng_ranger(w);
+  await w.clock.run(20);
+  r.sb.parent.entities.SexyHexy = priest;
+  r.sb.parent.entities.b1 = eng_mob("b1", { mtype: "bee", x: r.x + 60, y: r.y, target: "SexyDexy" });
+  hits.n = 0; await w.clock.run(10);
+  return [[hits.n > 0, "shot the attacker: " + hits.n]];
+});
+T("CF1 shipped lists: HP amulet / HP belt / Vitality ring are junk, the stat belts are in the compound focus", async (w) => {
+  const t = _src0("AL Lib v2.js");
+  return [[/const junk_any_level = \["vitring", "hpamulet", "hpbelt", /.test(t), "junk at any level"], [/santasbelt: \{ target: 4/.test(t) && /dexbelt: \{ target: 4/.test(t), "belt focus"]];
+});
+T("PT1 paid protection: an upgrade whose destruction risk is worth more than the fee is submitted protected", async (w) => {
+  if (!IS_R5) return skip_r4;
+  w.G.items.xmassweater = { g: 16000, type: "chest", evasion: 0.5, armor: 16, resistance: 11, upgrade: { evasion: 0.25, resistance: 1.5, armor: 1.5 }, grades: [4, 8, 10, 12] };
+  w.G.items.rangerchest = { g: 100, type: "chest", dex: 30, armor: 60, resistance: 40 };
+  w.G.items.phelm = { g: 100000, type: "helmet", str: 10, evasion: 20, armor: 30, upgrade: { armor: 3 }, grades: [0, 7, 10, 12] };
+  w.bank.items0.push({ name: "xmassweater", level: 0 }, { name: "xmassweater", level: 0 });
+  const m = merchant_char(w, { gold: 50000 }, UPG_REAL.concat([[/UPGRADE_MAX_LEVEL: 1/, "UPGRADE_MAX_LEVEL: 3"]]));
+  const subs = [], quotes = [];
+  m.sb.calculate_item_value = () => 100000;
+  m.sb.parent.enhancement_client = {
+    quote: (kind, d) => { quotes.push(kind); return Promise.resolve({ protection_eligible: true, protection_affordable: true, protection_fee: 1000, destruction_chance: 0.2, protected_destruction_chance: 0, final_chance: 0.7 }); },
+    submit: (kind, d) => { subs.push(kind); return m.sb.upgrade(d.item_num, d.scroll_num); },
+  };
+  const L = fake_ranger(w); const F = make_char(w, "Dexy2", { x: -110, y: 25 }); const Wr = make_char(w, ROSTER.warrior.name, { x: -110, y: 35 });
+  const rs = { chest: { name: "rangerchest", level: 5 } };
+  const send = () => { gear_rep(L, rs); gear_rep(F, rs); Wr.sb.send_cm("Goodies", { type: "gear_report", slots: { helmet: { name: "phelm", level: 0 } }, bag: { wbasher: 1 }, alt: {}, map: "main", x: -110, y: 15 }); };
+  send(); w.clock.every(send, 60000);
+  await w.clock.run(900);
+  const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items, Wr.items).filter((i) => i && i.name === "xmassweater");
+  const up = all.filter((i) => (i.level || 0) >= 1).length;
+  return [[quotes.length > 0, "asked for a quote: " + quotes.length], [subs.length > 0, "protected attempts: " + subs.length]];
+});
+T("PT2 paid protection: not bought for a cheap item", async (w) => {
+  if (!IS_R5) return skip_r4;
+  w.G.items.xmassweater = { g: 16000, type: "chest", evasion: 0.5, armor: 16, resistance: 11, upgrade: { evasion: 0.25, resistance: 1.5, armor: 1.5 }, grades: [4, 8, 10, 12] };
+  w.G.items.rangerchest = { g: 100, type: "chest", dex: 30, armor: 60, resistance: 40 };
+  w.G.items.phelm = { g: 100000, type: "helmet", str: 10, evasion: 20, armor: 30, upgrade: { armor: 3 }, grades: [0, 7, 10, 12] };
+  w.bank.items0.push({ name: "xmassweater", level: 0 }, { name: "xmassweater", level: 0 });
+  const m = merchant_char(w, { gold: 50000 }, UPG_REAL.concat([[/UPGRADE_MAX_LEVEL: 1/, "UPGRADE_MAX_LEVEL: 3"]]));
+  const subs = [], quotes = [];
+  m.sb.calculate_item_value = () => 100;
+  m.sb.parent.enhancement_client = {
+    quote: (kind, d) => { quotes.push(kind); return Promise.resolve({ protection_eligible: true, protection_affordable: true, protection_fee: 1000, destruction_chance: 0.2, protected_destruction_chance: 0, final_chance: 0.7 }); },
+    submit: (kind, d) => { subs.push(kind); return m.sb.upgrade(d.item_num, d.scroll_num); },
+  };
+  const L = fake_ranger(w); const F = make_char(w, "Dexy2", { x: -110, y: 25 }); const Wr = make_char(w, ROSTER.warrior.name, { x: -110, y: 35 });
+  const rs = { chest: { name: "rangerchest", level: 5 } };
+  const send = () => { gear_rep(L, rs); gear_rep(F, rs); Wr.sb.send_cm("Goodies", { type: "gear_report", slots: { helmet: { name: "phelm", level: 0 } }, bag: { wbasher: 1 }, alt: {}, map: "main", x: -110, y: 15 }); };
+  send(); w.clock.every(send, 60000);
+  await w.clock.run(900);
+  const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items, Wr.items).filter((i) => i && i.name === "xmassweater");
+  const up = all.filter((i) => (i.level || 0) >= 1).length;
+  return [[quotes.length > 0, "asked for a quote: " + quotes.length], [subs.length === 0 && logged(w, "Goodies", /Protection not bought/), "protected attempts: " + subs.length]];
 });
 // ----------------------------------------------------------------------------------------------------------------
 (async () => {

@@ -454,8 +454,88 @@
     }
     return true;
   }
+  // ===== Sean 2026-12-05: fight back, and wait for the Priest =====
+  const party_all = () => party_names().concat(CFG.PARTY_SUPPORT, [character.name]);
+  // monsters that target anybody in the party, within DEFEND_RANGE_PX of me
+  function attackers_now() {
+    if (!CFG.FIGHT_BACK) return [];
+    return AL.engage.attackers(parent.entities, party_all(), character, CFG.DEFEND_RANGE_PX).filter((e) => !(R.unreach[e.id] > now()) && !is_ignored(e));
+  }
+  // the rally point of a boss that is fought at a post (the Grinch, in town)
+  const rally_point = () => (R.boss && boss_post(R.boss.cfg)) || null;
+  const grinch_seen = () => Object.values(parent.entities || {}).some((e) => e && e.type === "monster" && e.mtype === "grinch" && !e.dead && e.visible !== false);
+  // true while I am running back to town (retreat, potion / junk trip, courier trip, Luck stop) or to the Grinch: nothing on the way is fought
+  function town_bound() {
+    if (R.retreat || R.retreat_go || R.ladder || R.luck_busy || (R.courier && R.courier.phase !== "queued") || (R.trip && R.trip.self)) return true;
+    const rp = rally_point();
+    if (rp && !grinch_seen() && (character.map !== rp.map || d2(character, rp) > 300)) return true;
+    if (is_follower()) {
+      const L = leader_state();
+      if (L && L.town) return true;
+    }
+    return false;
+  }
+  const fight_back_due = () => CFG.FIGHT_BACK && !character.rip && !LEAD.held() && !town_bound() && !grinch_fight() && attackers_now().length > 0;
+  // drop whatever walk is running: the attacker is the task now (the walk's owner does not count it as a path failure)
+  function drop_walk() {
+    if (!smart.moving && !traveling()) return;
+    if (R.mh) R.mh.aborted = true;
+    if (R.goal) R.goal.aborted = true;
+    abort();
+  }
+  // a walk that holds up the main loop (escort, following) is dropped the moment somebody is attacked
+  const defend_timer = setInterval(() => {
+    if (!alive()) return clearInterval(defend_timer);
+    try {
+      if (traveling() && fight_back_due()) drop_walk();
+    } catch (e) {}
+  }, 250);
+  async function fight_back_step() {
+    if (!R.defending || now() - (R.defend_said || 0) > 30000) {
+      const m = attackers_now()[0];
+      if (m && now() - (R.defend_said || 0) > 10000) {
+        R.defend_said = now();
+        say("Under attack: " + m.mtype + " on " + m.target + " - that is the task now", "#E1A951");
+      }
+    }
+    R.defending = true;
+    // a walk in progress is dropped once (a step toward the attacker, started below, is left to finish)
+    if (smart.moving || traveling()) drop_walk();
+    await fight();
+    return true;
+  }
+  // may I open fire? false = the Priest is running but not here yet and neither I nor the Warrior is being attacked
+  function priest_ready() {
+    if (!CFG.PRIEST_WAIT || !CFG.PRIEST_NAME || character.name === CFG.PRIEST_NAME) return true;
+    if (!R.priest_gate) R.priest_gate = {};
+    const e = parent.entities[CFG.PRIEST_NAME];
+    const lv = R.levels[CFG.PRIEST_NAME];
+    const fresh = !!lv && now() - lv.at < 20000;
+    const seen = e && e.x !== undefined && e.visible !== false ? { map: character.map, x: e.x, y: e.y, rip: !!(e.rip || e.dead) } : null;
+    const told = fresh && lv.x !== undefined ? { map: lv.map, x: lv.x, y: lv.y, rip: false } : null;
+    const g = AL.engage.priest_gate(R.priest_gate, {
+      t: now(), me: { map: character.map, x: character.x, y: character.y }, priest: seen || told, online: !!seen || fresh,
+      attacked: AL.engage.attackers(parent.entities, [character.name, CFG.TANK_NAME], null).length > 0,
+      near_px: CFG.PRIEST_NEAR_PX, max_wait_ms: CFG.PRIEST_WAIT_MAX_MS,
+    });
+    if (g.say) say(g.say, "#E1A951");
+    return !g.hold;
+  }
   function pick_target() {
     const fe = focus_entity();
+    // Sean 2026-12-05: whoever is attacked makes killing that monster the task (the Grinch fight keeps the Grinch)
+    const hit = grinch_fight() ? [] : attackers_now();
+    if (hit.length) {
+      let pick = null;
+      const fp = CFG.FEAR_AWARE && CFG.FEAR_RELIEF_TARGET ? fear_now() : null;
+      if (fe && hit.some((e) => e.id === fe.id)) pick = fe;
+      else if (fp && fp.over) pick = SAFETY.relief_target(hit.filter((e) => e.target === character.name && is_in_range(e)));
+      if (!pick) pick = AL.engage.first_attacker(hit, (e) => is_in_range(e), R.lock);
+      if (pick) {
+        R.lock = pick.id;
+        return pick;
+      }
+    }
     if (fe) {
       R.lock = fe.id;
       return fe;
@@ -464,22 +544,6 @@
     if (pri.length) {
       R.lock = null;
       return pri[0];
-    }
-    // Sean 2026-11-27: more monsters on me than my courage (damage x0.6 or less): shoot the weakest one that is on me first, the pressure drops soonest
-    if (CFG.FEAR_AWARE && CFG.FEAR_RELIEF_TARGET) {
-      const fp = fear_now();
-      if (fp && fp.over) {
-        const rt = SAFETY.relief_target(visible_monsters().filter((e) => e.target === character.name && is_in_range(e)));
-        if (rt) {
-          R.lock = rt.id;
-          return rt;
-        }
-      }
-    }
-    const df = defend_targets();
-    if (df.length) {
-      R.lock = df[0].id;
-      return df[0];
     }
     // Finish what we already chose: the rating depends on our HP and the monster's HP,
     // so it can flip mid-fight and we don't want to dither between targets.
@@ -515,18 +579,19 @@
         : easy_targets().filter((m) => is_in_range(m));
     const fe = focus_entity();
     const tank_mode = !!fe && fe.id === target.id;
-    let tank_others = [];
-    if (tank_mode) {
-      const names = party_names();
-      tank_others = Object.values(parent.entities).filter(
-        (e) => e && e !== target && e.type === "monster" && !e.dead && !e.rip && e.visible !== false && e.target && names.indexOf(e.target) !== -1 && is_in_range(e)
-      );
-    }
-    const single0 = CFG.TRI_SHOT_MONSTERS.indexOf(target.mtype) === -1 || CFG.SINGLE_TARGET_TYPES.indexOf(target.mtype) !== -1 || !!boss_cfg(target.mtype) || !!(R.force && R.force.trial && target.mtype === R.force.type); // boss events and the Try monster trial: one target, so 3shot/5shot only waste MP
-    const fear_block = CFG.FEAR_AWARE && SAFETY.block_multishot(fear_now(), CFG.FEAR_BLOCK_MULTISHOT_AT); // Sean 2026-11-27: monsters on me at / over my courage: a multishot would pull 3-5 more
-    const single = fear_block || (tank_mode ? tank_others.length < 2 : single0);
-    if (tank_mode && !single) in_range = [target].concat(tank_others);
-    let res;
+    // Sean 2026-12-05: multishot on every monster. The pool is what I would shoot anyway plus everything attacking the party; AL.engage.volley refuses a volley
+    // whose survivors (the ones nobody else holds) would put more monsters on me than my courage. The Try monster trial stays single-target.
+    const pool = in_range.concat(attackers_now().filter((m) => is_in_range(m) && in_range.indexOf(m) === -1));
+    const trial = !!(R.force && R.force.trial && target.mtype === R.force.type);
+    const volley = (skill, n) =>
+      trial
+        ? null
+        : AL.engage.volley({
+            main: target, candidates: pool, n, entities: parent.entities, monsters: G.monsters,
+            attack: character.attack, mult: Number(G.skills && G.skills[skill] && G.skills[skill].damage_multiplier) || (n === 3 ? 0.7 : 0.5), apiercing: character.apiercing,
+            me: character.name, tank: CFG.TANK_NAME, courage: SAFETY.courage_of(character, false), mcourage: SAFETY.courage_of(character, true),
+          });
+    let res, five, three;
 
     // the mark is the condition "marked" (skill huntersmark, 10 s, cooldown 10 s)
     const mark = target.s && (target.s.marked || target.s.huntersmark);
@@ -549,24 +614,24 @@
       res = await call(() => use_skill("supershot", target));
     } else if (
       mp_ok &&
-      !single &&
       level >= 75 &&
-      in_range.length >= 5 &&
       character.mp >= 320 &&
-      now() - R.last_5shot >= CFG.FIVESHOT_INTERVAL_MS
+      now() - R.last_5shot >= CFG.FIVESHOT_INTERVAL_MS &&
+      (five = volley("5shot", 5))
     ) {
-      res = await call(() => use_skill("5shot", in_range.slice(0, 5)));
+      res = await call(() => use_skill("5shot", five));
       if (!res.failed) R.last_5shot = now();
+      else res = await call(() => attack(target));
     } else if (
       mp_ok &&
-      !single &&
       level >= 60 &&
-      in_range.length >= 3 &&
       character.mp >= 200 &&
-      now() - R.last_3shot >= CFG.THREESHOT_INTERVAL_MS
+      now() - R.last_3shot >= CFG.THREESHOT_INTERVAL_MS &&
+      (three = volley("3shot", 3))
     ) {
-      res = await call(() => use_skill("3shot", in_range.slice(0, 3)));
+      res = await call(() => use_skill("3shot", three));
       if (!res.failed) R.last_3shot = now();
+      else res = await call(() => attack(target));
     } else if (pierce_now(target)) {
       res = await call(() => use_skill("piercingshot", target));
       if (res && res.failed) res = await call(() => attack(target));

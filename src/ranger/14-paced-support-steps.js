@@ -106,6 +106,8 @@
     await boss_dump_step();
     return false;
   } });
+  // Sean 2026-12-05: somebody in the party is attacked: kill that monster first (the steps above, all runs to town or away, come before this; so does the run to the Grinch)
+  step_add({ name: "defend", kind: "gate_wait", due: () => fight_back_due(), run: () => fight_back_step() });
   step_add({ name: "luck", kind: "gate", due: () => luck_due(), run: async () => { await luck_stop(); return true; } });
   step_add({ name: "escort", kind: "gate", due: () => escort_due(), run: async () => { await escort_step(); return true; } });
   step_add({ name: "follower", kind: "gate_wait", due: () => is_follower(), run: () => follower_step() });
@@ -186,6 +188,7 @@
   }, 10000);
   // one pass of the loop; returns "now" (start the next pass at once), "wait" (pause for the attack cooldown first) or "end"
   async function run_steps() {
+    if (R.defending && !fight_back_due()) R.defending = false;
     STEP.ctx = {};
     STEP.busy = null;
     for (const s of STEPS) {

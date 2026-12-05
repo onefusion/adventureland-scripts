@@ -135,7 +135,7 @@
       // waiting at the post: shoot him while he is in range, otherwise stay put (no chasing)
       const t = seen[0];
       if (get_target() !== t) change_target(t);
-      if (is_in_range(t) && !is_on_cooldown("attack")) await shoot(t);
+      if (is_in_range(t) && !is_on_cooldown("attack") && priest_ready()) await shoot(t);
       return true;
     }
     if (seen.length) return false; // in view: normal combat (he is the priority target)

@@ -25,6 +25,12 @@
     PARTY_BEES_UNTIL_LEVEL: 0, // (Sean 2026-11-21: off, the Warrior and Priest are past 60; was 60) the whole party only farms bees (no goals, no Daisy hunts) until EVERY follower has reached this level; 0 = off
     TANK_NAME: C.TANK_NAME, // the Warrior: announces the focus target (the biggest monster hitting the party); we mark it and shoot the rest
     FOCUS_TARGET: true,
+    PRIEST_NAME: C.PRIEST_NAME,
+    PRIEST_WAIT: true, // Sean 2026-12-05: the Priest is slower than the others: no opening fire until she is within PRIEST_NEAR_PX, unless a monster is on me or the Warrior (AL.engage.priest_gate)
+    PRIEST_NEAR_PX: 260,
+    PRIEST_WAIT_MAX_MS: 120000, // a Priest that is running but never arrives (stuck): attack anyway after this long
+    AUTO_ATTRIBUTES: "dex", // new attribute points go here; "" = leave them
+    FIGHT_BACK: true, // Sean 2026-12-05: a monster that targets anybody in the party is the task at once (walks are dropped), except on a run back to town or to the Grinch
     FOCUS_MAX_AGE_MS: 5000,
     DEFEND_PARTY: true, // Sean 2026-11-21: a monster is hitting a party member (the Warrior tanking a Hawk while the leader searched for the Phoenix): the leader stops walking and searching, shoots it and stays until it is dead
     DEFEND_RANGE_PX: 700, // ...for monsters within this distance of the leader
@@ -79,7 +85,7 @@
 
     COURIER_QUIET_AT: 120, // v5: while NO boss event, hunt or farm goal is running, a trip starts already at this many potions (and no new farm goal starts below it), so the restock happens between events, not in the middle of one
     COURIER_POTION_AT: 40, // any Ranger at/below this of either potion starts a trip
-    BOSS_POTION_TARGET: 600, // v5: during a boss event each trip fills everyone up to this many of each potion (Merchant stock is raised to match)
+    BOSS_POTION_TARGET: 1000, // during a boss event each trip fills everyone up to this many of each potion (Merchant stock is raised to match)
     BOSS_COURIER_POTION_AT: 80, // v5: while a boss event runs the trip starts this early (a long fight burns potions; the courier is back within a minute because the post is in town)
     BOSS_TOPOFF_BELOW: 200, // v5: once per boss event, right after it starts: anyone below this many of either potion starts a top-off trip (the party waits at the post for the boss anyway)
     COURIER_STOPGAP: 10, // the courier hands this many of a low potion to a Ranger before leaving...
@@ -92,7 +98,7 @@
     COURIER_COLLECT_WAIT_MS: 20000,
     COURIER_DELIVER_WAIT_MS: 150000, // after the town trip: how long the courier looks for the others before giving up
     EMERGENCY_POTIONS: 8, // party mode: a Ranger this low (and no courier coming) runs his own ladder as before
-    POTION_TARGET: 250, // how many of each to hold after a restock (long boss fights burn through potions)
+    POTION_TARGET: 600, // how many of each to hold after a restock (Sean 2026-12-05: was 250; multishot all the time burns MP potions fast)
 
     GOLD_KEEP: 5000, // keep this much; the rest is swept to the Merchant
     SWEEP_MIN: 2000, // don't bother sweeping less than this
@@ -110,17 +116,14 @@
     PIERCING_MIN_MP_PCT: 0.5, // and only while MP is above this share of the maximum
     PIERCING_MIN_TARGET_HP: 100000, // and only on targets with at least this much max HP
     PIERCING_OWN_FACTOR: 2, // stock counts the shooter's own armor piercing twice; set 1 if a live check says otherwise
-    FEAR_AWARE: true, // Sean 2026-11-27: count the monsters that target this Ranger against his courage (2): FEAR lines in the log, no 3shot/5shot while FEAR_BLOCK_MULTISHOT_AT or more are on him, the weakest one on him is shot first while he is over his courage
-    FEAR_BLOCK_MULTISHOT_AT: 2, // no multishot while this many monsters (or more) already target him: one more pull would put him over his courage and cut his damage to x0.6 or less
+    FEAR_AWARE: true, // Sean 2026-11-27: count the monsters that target this Ranger against his courage: FEAR lines in the log, and the weakest one on him is shot first while he is over his courage
     FEAR_RELIEF_TARGET: true, // while over his courage: shoot the lowest-HP monster that is on him (the Warrior's focus target and boss / priority targets still come first)
     BREAKER_ENABLED: true, // Sean 2026-11-27: death circuit-breaker (leader): BREAKER_MAX_INCIDENTS death incidents inside BREAKER_WINDOW_MS start SAFE MODE
     BREAKER_MAX_INCIDENTS: 3, // a wipe (deaths less than BREAKER_CLUSTER_MS apart) is ONE incident; boss-event and forced-farm deaths are logged but do not count
     BREAKER_WINDOW_MS: 60 * 60000,
     BREAKER_CLUSTER_MS: 2 * 60000,
     BREAKER_HOLD_MS: 45 * 60000, // safe mode: no hunts, no farm goals, the base farm is the rotation monster with the fewest deaths; boss events (Grinch) unchanged. By hand: set("safe_mode", "45") / set("safe_mode", "off")
-    MULTISHOT_MIN_MP_PCT: 0.4, // only use 3shot/5shot above this MP fraction
-    TRI_SHOT_MONSTERS: ["bee"], // v5: 3shot/5shot are ONLY used on these monster types (several get hit at once and aggro the Ranger). Every other monster is shot one at a time. Add a type here to allow it.
-    SINGLE_TARGET_TYPES: ["scorpion", "minimush", "bbpompom", "pppompom", "snake", "osnake", "cave_snake"], // never 3shot/5shot these: one at a time (scorpions: only one aggros; Pom Poms: the hunt is too hard when several are pulled)
+    MULTISHOT_MIN_MP_PCT: 0.4, // only use 3shot/5shot above this MP fraction. Sean 2026-12-05: multishot is allowed on every monster; it is held back only when the survivors nobody else holds would exceed the courage (AL.engage.volley)
     // --- farm goals: monsters farmed on purpose for the drops that build the DEX gear (see the Merchant's compound priority) ---
     // Goals are tried in rotation (the one visited longest ago first) whenever no accepted Daisy hunt is running; with none available he farms bees.
     // A goal is skipped when the monster is too tough, one kill would take too long, or it has no regular spawn he can walk to.
@@ -192,9 +195,9 @@
     HUNT_ENABLED: true,
     HUNT_NPC: "monsterhunter", // Daisy
     HUNT_NPC_FALLBACK: { map: "main", x: 126, y: -413 }, // used if find_npc cannot place her
-    HUNT_MAX_DIFFICULTY: 1, // the game's HP-bar rating: 0 easy (green), 1 medium (orange), 2 hard (red). Harder hunts are skipped
-    HUNT_MAX_MONSTER_HP: 250000, // never attempt monsters with more HP than this (bosses)
-    HUNT_AVOID_TYPES: ["ghost", "booboo"], // Sean 2026-11-25: booboo added. monster types (G.monsters keys) to never hunt, even if they look doable. Sean 2026-11-24: ghost - the walk there goes through a cave of vampire bats that aggro hard and fast (the Ranger died twice, the Warrior and Priest followed)
+    HUNT_MAX_DIFFICULTY: 2, // the game's HP-bar rating: 0 easy, 1 medium, 2 hard. Sean 2026-12-05: no limit any more (the trio is strong enough since the attribute points)
+    HUNT_MAX_MONSTER_HP: 0, // never attempt monsters with more HP than this; 0 = no limit (Sean 2026-12-05). The time estimate still skips a hunt that cannot be finished in time
+    HUNT_AVOID_TYPES: [], // monster types (G.monsters keys) to never hunt, even if they look doable (Sean 2026-12-05: emptied, was ghost / booboo)
     ESCORT: true, // Sean 2026-11-20: the Warrior or Priest has not been within ESCORT_NEAR_PX of me (or on my map) for ESCORT_AFTER_MS: stop and walk to them (never on my own junk / potion trip, a courier trip, a retreat or a boss event). Twice within 10 min = this farm keeps splitting the party: it is skipped for a while
     ESCORT_AFTER_MS: 60000,
     ESCORT_NEAR_PX: 700,
@@ -203,7 +206,7 @@
     BOAR_MAPS: ["winterland"],
     BOAR_TYPES: ["boar"],
     BOAR_HOLD_MS: 10 * 60000,
-    HUNT_DANGER_TYPES: ["greenjr"], // roaming monsters that kill a Ranger in seconds (Green Jr.: attack speed 20). A hunt does not walk to a spawn where the server shows one, and a Ranger who sees one close by runs to town and holds hunts for HUNT_DANGER_HOLD_MS
+    HUNT_DANGER_TYPES: [], // roaming monsters a hunt runs away from (Sean 2026-12-05: emptied, was greenjr)
     HUNT_DANGER_RADIUS: 800, // seen this close to me during a hunt: run (the game does not list him in parent.S, so sight is the only warning; 800 is about a screen)
     HUNT_DANGER_SPOT_RADIUS: 900, // the server shows one this close to the hunt's spawn: do not go there
     HUNT_DANGER_HOLD_MS: 600000,
@@ -215,8 +218,8 @@
     HUNT_RETRY_MS: 600000, // if Daisy gave nothing, wait this long before asking again
     HUNT_MAX_PATH_FAILS: 6, // this many failed walks toward the monsters ("path not found") -> give the hunt up
     HUNT_ARRIVE_RADIUS: 220, // closer than this to the spawn: stop travelling, look for the monsters
-    FIVESHOT_INTERVAL_MS: 30000, // 5shot (level 75+) at most this often - it costs even more MP
-    THREESHOT_INTERVAL_MS: 30000, // 3shot at most this often (it costs a lot of MP); plain attacks in between
+    FIVESHOT_INTERVAL_MS: 0, // minimum gap between 5shots (level 75+); 0 = whenever the volley is safe and MP allows (Sean 2026-12-05)
+    THREESHOT_INTERVAL_MS: 0, // minimum gap between 3shots; 0 = whenever the volley is safe and MP allows
     SUPERSHOT_TYPES: [], // supershot costs 400 MP - only worth it on big targets
     HUNTERSMARK_TYPES: [],
     BOSS_MARK: true, // boss events: the Rangers use Hunter's Mark (+10% damage taken, 10 s, 240 MP) on the boss in rotation so it never runs out

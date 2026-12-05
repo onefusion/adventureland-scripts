@@ -42,6 +42,7 @@
     hooks: { update_window: (ms) => update_window(ms), start_merchant: (n, slot) => call_paced("start", () => start_character(n, slot)), announce: () => { if (CFG.PARTY_MEMBERS.length) send_party_state(); }, reload: () => AL.reengage({ say, slot: CFG.SELF_CODE_SLOT, restart: AutoRangerV5 }) } })); // stage 4
   setInterval(() => { try { LEAD.tick(); } catch (e) {} }, 5000);
   AL.goo.start({ say, alive, cls: "ranger" }); // Goo Brawl (Sean 2026-11-23)
+  if (CFG.AUTO_ATTRIBUTES) AL.attrs.start({ stat: CFG.AUTO_ATTRIBUTES, say, alive, busy: () => AL.engage.attackers(parent.entities, [character.name], null).length > 0 }); // Sean 2026-12-05
   character.on("cm", function (m) {
     if (!alive()) return;
     try {
@@ -134,6 +135,7 @@
           y: Number(d.y) || 0,
           goal: str(d.goal) && G.monsters[d.goal] ? d.goal : null,
           bees: !!d.bees,
+          town: !!d.town,
           force: str(d.force) && G.monsters[d.force] ? d.force : null,
           at: now(),
         };

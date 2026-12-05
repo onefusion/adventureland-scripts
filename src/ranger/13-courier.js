@@ -661,6 +661,7 @@
     const target = pick_target();
     if (!target) return tether();
 
+    if (!priest_ready()) return; // Sean 2026-12-05: no targeting, no walking up to it and no shot until the Priest is here (unless somebody is attacked)
     if (get_target() !== target) change_target(target);
     if (!is_in_range(target)) {
       // Walk toward it - but never hammer the pathfinder. One step per ~1.2s, never while a path search / walk is running,

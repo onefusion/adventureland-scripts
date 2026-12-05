@@ -540,9 +540,15 @@
           }
           tag += money;
         }
-        S.upgrade_attempts++;
         const lvl_now = w.level;
-        const res = await call(() => upgrade(i2, si));
+        // paid protection (never for flips: their sum is worked out without it)
+        const prot = w.flip
+          ? null
+          : await protect_plan("upgrade", { item_num: i2, scroll_num: si, clevel: lvl_now }, w.name, lvl_now, async () => {
+              if (upNpc) await travel({ map: upNpc.map, x: upNpc.x, y: upNpc.y }, 0, "upgrading next to the upgrade NPC");
+            });
+        S.upgrade_attempts++;
+        const res = await call(() => (prot ? protect_client().submit("upgrade", prot) : upgrade(i2, si)));
         await call(() =>
           wait_for(
             () =>
@@ -571,7 +577,9 @@
               ? "SUCCESS"
               : res.failed && character.items[i2]
               ? "FAILED (" + res.reason + ")"
-              : "LOST the item") +
+              : character.items[i2] && character.items[i2].name === w.name
+            ? "FAILED, the item is now +" + (character.items[i2].level || 0)
+            : "LOST the item") +
             " - " +
             tag +
             " | totals " +
