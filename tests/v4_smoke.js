@@ -45,7 +45,7 @@ const join_cfg = (text) => {
   flush();
   return lines.slice(0, st + 1).concat(out, lines.slice(en)).join("\n");
 };
-const norm_src = (t) => join_cfg(t).replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+const norm_src = (t) => join_cfg(t).replace("test_mode: { enabled: true,", () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
@@ -306,6 +306,59 @@ const logged = (world, who, re) => world.logs.some((l) => (!who || l.who === who
 // ----------------------------------------------------------------------------------------------------------------
 const scenarios = {};
 const T = (name, fn) => (scenarios[name] = fn);
+
+// ---- TEST MODE (Sean 2026-12-05) --------------------------------------------------------------------------------
+const tm_page = (ch, saved, quoted) => {
+  const clk = ch.sb.Date.now;
+  ch.sb.Date = class extends Date { static now() { return clk(); } };
+  ch.sb.parent.document = { createElement: () => ({ click() {} }) };
+  ch.sb.parent.Blob = class { constructor(p) { saved.push(JSON.parse(p[0])); } };
+  ch.sb.parent.URL = { createObjectURL: () => "blob:x" };
+  ch.sb.parent.enhancement_client = { quote: (kind, data) => { quoted.push({ kind, data, map: ch.map }); return Promise.resolve({ final_chance: 0.5 }); }, submit: () => { throw new Error("submit must never be called"); } };
+  ch.sb.item_grade = () => 0;
+  ch.sb.get_attribute_points = () => Promise.resolve({ unspent: 7 });
+  const never = ["upgrade", "compound", "sell", "destroy", "exchange", "attack", "donate_gold", "auto_craft"];
+  ch.called = [];
+  for (const n of never) ch.sb[n] = () => { ch.called.push(n); return Promise.resolve({}); };
+};
+T("TESTMODE1 Merchant: bank survey asks for previews only, puts everything back, saves bank + quotes, runs once", async (w) => {
+  global.TEST_MODE_ON = true;
+  try {
+    w.G.items.plaincap = w.G.items.plaincap || { g: 1000, upgrade: {} }; w.G.items.ringsj = Object.assign({ g: 1000 }, w.G.items.ringsj, { compound: {} });
+    w.G.items.scroll0 = { g: 1000 }; w.G.items.cscroll0 = { g: 6400 };
+    w.bank.gold = 5000000;
+    w.bank.items0.push({ name: "plaincap", level: 2 });
+    for (let i = 0; i < 4; i++) w.bank.items0.push({ name: "ringsj", level: 1 });
+    w.bank.items0.push({ name: "ringsj", level: 3 });
+    const m = merchant_char(w, { gold: 500 });
+    const saved = [], quoted = []; tm_page(m, saved, quoted);
+    const count = () => w.bank.items0.filter((i) => i && /plaincap|ringsj/.test(i.name)).length;
+    await w.clock.run(900);
+    const s = saved.find((x) => x.survey);
+    return [[quoted.some((q) => q.kind === "upgrade") && quoted.some((q) => q.kind === "compound" && q.data.items.length === 3), "upgrade and compound previews asked: " + quoted.length],
+      [quoted.every((q) => q.data.operation_id === undefined && q.data.protect === undefined), "no paid attempt data"],
+      [m.called.length === 0, "nothing upgraded / compounded / sold: " + m.called],
+      [count() === 6 && !m.items.some((i) => i && /plaincap|ringsj|scroll/.test(i.name)), "all items back in the bank: " + count()],
+      [!!s && !!s.character.bank && s.survey.quotes.length === 2 && s.attribute_points.unspent === 7, "snapshot has bank, quotes and attributes"],
+      [!!s && s.survey.scroll_gold === 7400, "spent only on one scroll of each type: " + (s && s.survey.scroll_gold)],
+      [saved.filter((x) => x.survey).length === 1, "the survey ran once"], [m.map === "main", "parked on main"],
+      [!logged(w, "Goodies", /v5 started/), "normal script did not start"]];
+  } finally { global.TEST_MODE_ON = false; }
+});
+T("TESTMODE2 party: leaves the field for town, saves a snapshot, again only when something changes, never fights", async (w) => {
+  global.TEST_MODE_ON = true;
+  try {
+    const r = ranger_char(w, { map: "winterland", x: 900, y: 900 });
+    const saved = [], quoted = []; tm_page(r, saved, quoted);
+    await w.clock.run(200);
+    const first = saved.length;
+    r.items[r.items.findIndex((i) => !i)] = { name: "plaincap", level: 0 };
+    await w.clock.run(200);
+    return [[r.map === "main" && Math.hypot(r.x + 170, r.y - 55) < 80, "parked in town: " + r.map + " " + r.x + "," + r.y],
+      [first === 1, "one snapshot while nothing changes: " + first], [saved.length === 2, "a new one after the bag changed: " + saved.length],
+      [r.called.length === 0, "no attack / sell / upgrade: " + r.called], [!logged(w, "SexyDexy", /v5 started/), "normal script did not start"]];
+  } finally { global.TEST_MODE_ON = false; }
+});
 
 // ---- MERCHANT with a scripted Ranger ----------------------------------------------------------------------------
 T("M1 restock: ack with ETA, delivery, job_done", async (w) => {

@@ -22,6 +22,16 @@ try {
   // a newer copy of this script (re-engage / reload) makes this one stop all its loops, timers and handlers
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
+  // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
+  if (!AL.testmode) {
+    game_log("[Ranger] the cached library is older than this script - reloading in 60 s", "#CF575F");
+    setTimeout(() => alive() && AL.reengage({ say: AL.logger("Ranger"), slot: AL.config.for_script("Ranger").SELF_CODE_SLOT, restart: AutoRangerV5 }), 60000);
+    return;
+  }
+  if (AL.testmode.on()) {
+    AL.testmode.run({ tag: "Ranger", alive, slot: AL.config.for_script("Ranger").SELF_CODE_SLOT, restart: AutoRangerV5 });
+    return;
+  }
 
   // @include ../ranger/01-config.js
   // @include ../ranger/02-helpers.js

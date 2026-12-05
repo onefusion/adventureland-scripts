@@ -24,6 +24,7 @@ AL.config = (function () {
     update: { enabled: true, repo: "onefusion/adventureland-scripts", branch: "main", check_ms: 5 * 60000, min_gap_ms: 30 * 60000, window_ms: 5 * 60000, merchant_force_ms: 3 * 60000, follower_force_ms: 2 * 60000 }, // GitHub auto-update (2026-11-21): the lead and the Merchant read dist/version.json every check_ms and reload when the build differs
     auto_reload: { build: true, lib: true, idle: true, idle_ms: 15 * 60000, min_gap_ms: 60 * 60000 }, // Sean 2026-11-21: reload requests (never mid-fight): build / lib id differs from the lead's, or nothing changed for idle_ms. The same cause fires at most once per min_gap_ms
     merchant_autostart: { enabled: true, max_tries: 3, retry_ms: 60000, grace_ms: 30000 }, // the lead starts the Merchant if he is not running: at most max_tries attempts, stops for good when he is up or a start fails
+    test_mode: { enabled: true, max_scroll_gold: 2000000 }, // Sean 2026-12-05: data gathering only, normal automation off in all four scripts (lib/testmode.js). Set enabled: false to go back
     can_lead: { ranger: true, warrior: false, priest: false }, // the Warrior and the Priest lead only after the focus/activities logic is shared (later stage)
   };
   const names = (a) => a.map((x) => x.name);

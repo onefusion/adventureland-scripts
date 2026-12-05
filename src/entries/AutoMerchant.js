@@ -22,6 +22,16 @@ try {
   // a newer copy of this script (re-engage / reload) makes this one stop all its loops, timers and handlers
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
+  // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
+  if (!AL.testmode) {
+    game_log("[Merchant] the cached library is older than this script - reloading in 60 s", "#CF575F");
+    setTimeout(() => alive() && AL.reengage({ say: AL.logger("Merchant"), slot: AL.config.for_script("Merchant").SELF_CODE_SLOT, restart: AutoMerchantV5 }), 60000);
+    return;
+  }
+  if (AL.testmode.on()) {
+    AL.testmode.run({ tag: "Merchant", alive, slot: AL.config.for_script("Merchant").SELF_CODE_SLOT, restart: AutoMerchantV5 });
+    return;
+  }
 
   // @include ../merchant/01-config.js
   // @include ../merchant/02-helpers.js

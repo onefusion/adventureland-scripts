@@ -3,3 +3,6 @@ _to_delete/
 *.log
 .DS_Store
 mcp/
+
+# server snapshots (character data, page scripts) - local only
+snapshot_*.json

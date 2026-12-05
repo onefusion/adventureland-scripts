@@ -22,6 +22,16 @@ try {
   // a newer copy of this script (re-engage / reload) makes this one stop all its loops, timers and handlers
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
+  // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
+  if (!AL.testmode) {
+    game_log("[Warrior] the cached library is older than this script - reloading in 60 s", "#CF575F");
+    setTimeout(() => alive() && AL.reengage({ say: AL.logger("Warrior"), slot: AL.config.for_script("Warrior").SELF_CODE_SLOT, restart: AutoWarriorV5 }), 60000);
+    return;
+  }
+  if (AL.testmode.on()) {
+    AL.testmode.run({ tag: "Warrior", alive, slot: AL.config.for_script("Warrior").SELF_CODE_SLOT, restart: AutoWarriorV5 });
+    return;
+  }
   const { now, d2, call, wait } = AL;
   const say_log = AL.logger("Warrior");
   const say = (msg, color) => { ev_keep(msg); return say_log(msg, color); };
