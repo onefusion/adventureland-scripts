@@ -351,7 +351,8 @@ try {
     if (R.town_bound()) return false; // Sean 2026-12-05: running back to town / to the Grinch: heals only (above)
     const hit = CFG.FIGHT_BACK ? AL.engage.first_attacker(R.attackers(600).filter(in_range), in_range, null) : null; // whoever attacks the party is the task
     const lead_target = le && le.target ? parent.entities[le.target] : null;
-    const target = grinch ? grinch : fz_ok && fz_ok.target ? fz_ok : hit ? hit : fz_ok ? fz_ok : lead_target;
+    const target0 = grinch ? grinch : fz_ok && fz_ok.target ? fz_ok : hit ? hit : fz_ok ? fz_ok : lead_target;
+    const target = R.hold_on() && !R.engaged(target0) ? null : target0; // Sean 2026-12-06: group trip: only what is already on the party
     const fighting = !!target && target.type === "monster" && !target.dead && target.visible !== false;
     const curse_def = (G.skills && G.skills.curse) || null;
     if (

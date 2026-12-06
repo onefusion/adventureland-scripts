@@ -85,6 +85,7 @@
   // v5: a dangerous roamer (Green Jr.) close to ANY Ranger: run to town (and from another map's town back to the main map)
   step_add({ name: "boar", kind: "gate", due: () => boar_due(), run: () => boar_step() });
   step_add({ name: "retreat", kind: "gate", due: () => !!R.retreat_go, run: () => retreat_step() });
+  step_add({ name: "grouptrip", kind: "gate", due: () => !!R.group && R.group.phase === "go", run: () => group_go() }); // Sean 2026-12-06: the whole party goes to the Merchant together
   step_add({ name: "standhand", kind: "gate", due: () => !!R.stand_hand, run: () => stand_hand_step() }); // Sean 2026-12-06: hold still while the Merchant hands over a stand for the test
   step_add({ name: "danger", kind: "gate", due: () => CFG.HUNT_DANGER_TYPES.length > 0 && now() >= (R.danger_next || 0) && !!danger_seen(), run: () => danger_step() });
   step_add({ name: "destroy", kind: "always", run: async () => {
@@ -99,7 +100,7 @@
   // the leader asked us to be the courier: collect, town trip, hand everything out
   step_add({ name: "courier", kind: "gate", due: () => !!(R.courier && R.courier.phase === "queued"), run: async () => { await run_courier(); return true; } });
   // a need (low potions / full bag) pauses the hunt and runs the ladder
-  step_add({ name: "ladder", kind: "gate", due: () => now() >= R.ladder_next && have_need(), run: async () => { await run_ladder(); return true; } });
+  step_add({ name: "ladder", kind: "gate", due: () => now() >= R.ladder_next && have_need() && !(CFG.GROUP_TRIP && is_leader() && courier_on() && !R.trip && !R.courier && !R.ladder), run: async () => { await run_ladder(); return true; } });
   step_add({ name: "housekeeping", kind: "always", run: async () => {
     call(() => loot()); // throttled by the game's safeties, unlike raw open_chest
     leader_tick();
@@ -109,6 +110,8 @@
   } });
   // Sean 2026-12-05: somebody in the party is attacked: kill that monster first (the steps above, all runs to town or away, come before this; so does the run to the Grinch)
   step_add({ name: "defend", kind: "gate_wait", due: () => fight_back_due(), run: () => fight_back_step() });
+  // Sean 2026-12-06: group trip, hold phase: nobody is attacked (the step above did not run): stand still and wait for the others
+  step_add({ name: "grouphold", kind: "gate_wait", due: () => !!R.group && R.group.phase === "hold", run: async () => true });
   step_add({ name: "luck", kind: "gate", due: () => luck_due(), run: async () => { await luck_stop(); return true; } });
   step_add({ name: "escort", kind: "gate", due: () => escort_due(), run: async () => { await escort_step(); return true; } });
   step_add({ name: "follower", kind: "gate_wait", due: () => is_follower(), run: () => follower_step() });

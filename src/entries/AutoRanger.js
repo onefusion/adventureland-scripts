@@ -48,6 +48,7 @@ try {
   // @include ../ranger/12-party.js
   // @include ../ranger/13-courier.js
   // @include ../ranger/13b-stand-handoff.js
+  // @include ../ranger/13c-group-trip.js
   // @include ../ranger/14-paced-support-steps.js
   // ============================== MAIN ============================
   async function brain() {

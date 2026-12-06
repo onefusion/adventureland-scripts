@@ -36,6 +36,7 @@
     party_wait: {}, // member name (or "leader") -> since when he has been out of the party (the fallback invites / requests wait a minute while the Merchant is online)
     levels: {}, // leader: follower name -> {level, at, hp, mp, free, junk, gold, map, busy} from their party_level messages
     trip: null, // leader: the courier trip in progress {id, courier, at}
+    group: null, // leader: the group trip {phase: hold | go | trip, why, members, gear, since} (13c-group-trip.js)
     gear_ready_at: 0, // leader: when the Merchant last said gear is waiting for the party
     courier_next: 0,
     courier_warn_at: 0,

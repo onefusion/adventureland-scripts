@@ -49,7 +49,7 @@
       ? h.id
       : null;
     // (Sean 2026-11-18) ...but once the leader has taken a hunt / goal / boss (or a forced farm) on the way, there is nothing to wait for at the old spot: the party follows him to it
-    const trip = !!(R.ladder || R.trip) && !goal && !R.force;
+    const trip = !!(R.ladder || R.trip) && !goal && !R.force && !R.group;
     if (!trip && !character.rip) R.field = { map: character.map, x: Math.round(character.x), y: Math.round(character.y) };
     const farm = R.field || { map: CFG.FARM_SPOT.map, x: CFG.FARM_SPOT.x, y: CFG.FARM_SPOT.y };
       for (const n of CFG.PARTY_MEMBERS.concat(CFG.PARTY_SUPPORT))
@@ -66,6 +66,7 @@
               bees: !!R.bees_only,
               force: R.force ? R.force.type : null,
               wiggle: !!R.wiggle,
+              hold: !!(R.group && R.group.phase === "hold"), // Sean 2026-12-06: group trip: hold still, fight only what is on the party
               town: town_bound(), // Sean 2026-12-05: on a run back to town / to the Grinch: the party runs along and fights nothing on the way
               rally: rally_point(), // the post of a boss fought in town (the Grinch)
               priest_on: !!(R.levels[CFG.PRIEST_NAME] && now() - R.levels[CFG.PRIEST_NAME].at < 20000), // the Priest is running (the Warrior waits for her)

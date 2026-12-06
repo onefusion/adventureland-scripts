@@ -467,9 +467,13 @@ try {
     const on_me = near.filter((e) => e.target === character.name);
     const on_others = near.filter((e) => e.target && e.target !== character.name && party.indexOf(e.target) !== -1);
     let focus = pick_focus(near, party, grinch, lead_target);
+    if (R.hold_on()) { // Sean 2026-12-06: group trip: fight only what is already on the party, pull nothing
+      if (!R.engaged(focus)) focus = null;
+      if (!R.engaged(target)) { target = null; fighting = false; }
+    }
     const ready = R.priest_ready(); // Sean 2026-12-05: wait for the Priest before starting anything
     if (!ready) { send_focus(null); return false; }
-    if (!focus && CFG.PULL && character.hp / character.max_hp >= 0.6) {
+    if (!focus && CFG.PULL && !R.hold_on() && character.hp / character.max_hp >= 0.6) {
       const lp = leader_pos();
       const types = S.leader && now() - S.leader.at < CFG.STATE_STALE_MS ? S.leader.types || [] : [];
       if (types.length && lp && character.map === lp.map && d2(character, lp) <= CFG.PULL_LEADER_PX)
@@ -497,7 +501,7 @@ try {
       if (await do_stomp()) return true;
     }
     // aggro: Agitate for several, Taunt for one
-    if (CFG.AGITATE && on_others.length >= CFG.AGITATE_MIN && skill_ok("agitate", 0) && mp_room() >= (Number(G.skills.agitate.mp) || 0)) {
+    if (CFG.AGITATE && !R.hold_on() && on_others.length >= CFG.AGITATE_MIN && skill_ok("agitate", 0) && mp_room() >= (Number(G.skills.agitate.mp) || 0)) {
       const r = await call(() => use_skill("agitate"));
       if (!r.failed) { S.stats.agitates++; return true; }
     }
@@ -510,7 +514,7 @@ try {
         if (!r.failed) { S.stats.taunts++; return true; }
       }
     }
-    if (CFG.WARCRY && fighting && skill_ok("warcry") && mp_room() >= (Number(G.skills.warcry.mp) || 0)) {
+    if (CFG.WARCRY && !R.hold_on() && fighting && skill_ok("warcry") && mp_room() >= (Number(G.skills.warcry.mp) || 0)) {
       const r = await call(() => use_skill("warcry"));
       if (!r.failed) { S.stats.warcries++; return true; }
     }

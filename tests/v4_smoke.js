@@ -52,8 +52,10 @@ const old_sales = (t) => (global.SALES_ON ? t : t.replace(/STAND_SALES_ENABLED: 
 const old_stand = (t) => (global.STAND_NEW_ON ? t : t.replace(/STAND_MIN_VALUE: 30000000,/, "STAND_MIN_VALUE: 0,").replace(/STAND_AGING: true,/, "STAND_AGING: false,"));
 // Sean 2026-12-06: the party now farms only the Venom Band materials (hunts, snowman, frog and vampire goals off, three new goals). The older scenarios run with the config as it was; VENOM1 checks the shipped values (global.VENOM_ON).
 const old_focus = (t) => global.VENOM_ON ? t : t.replace(/HUNT_ENABLED: false, \/\/ Sean 2026-12-06[^\n]*/, "HUNT_ENABLED: true,").replace(/GOAL_MAX_DIFFICULTY: 2, \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, "GOAL_MAX_DIFFICULTY: 1,").replace(/FARM_ROTATION: \["poisio", "fireroamer", "booboo"\], \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, 'FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],').replace('{ type: "snowman", lose_ms: 30000, enabled: false }', '{ type: "snowman", lose_ms: 30000 }').replace(/(\{ type: "(?:mvampire|frog)", [^}]*?), enabled: false \}/g, "$1 }").replace(/\s*\{ type: "(?:osnake|plantoid|poisio)", session_min: 30, want: \[[^\]]*\] \},/g, "");
+// Sean 2026-12-06: group trips (the whole party goes to the Merchant together). The older courier scenarios run with the solo-trip behaviour; GRP* scenarios set global.GROUP_ON.
+const old_group = (t) => (global.GROUP_ON ? t : t.replace(/GROUP_TRIP: true,/, "GROUP_TRIP: false,"));
 const old_junk = (t) => global.JUNK_ANY_ON ? t : t.replace(/const junk_max_level = 99; \/\/ Sean 2026-12-06[^\n]*/, "const junk_max_level = 0; // nothing upgraded above this level is junk");
-const norm_src = (t) => old_stand(old_junk(old_focus(old_sales(old_potions(join_cfg(t)))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+const norm_src = (t) => old_group(old_stand(old_junk(old_focus(old_sales(old_potions(join_cfg(t))))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
@@ -3052,7 +3054,7 @@ T("TR2 town trip: the leader reports trip=false once he has a hunt/goal/boss/for
   if (!IS_R5) return skip_r4;
   const R = src("AutoRanger v4.js");
   const goal_at = R.indexOf("const goal = R.boss"), trip_at = R.indexOf("const trip = !!(R.ladder || R.trip)");
-  return [[goal_at > 0 && trip_at > goal_at, "goal is worked out before the trip flag"], [/const trip = !!\(R\.ladder \|\| R\.trip\) && !goal && !R\.force;/.test(R), "trip only while there is no goal/hunt/force"]];
+  return [[goal_at > 0 && trip_at > goal_at, "goal is worked out before the trip flag"], [/const trip = !!\(R\.ladder \|\| R\.trip\) && !goal && !R\.force && !R\.group;/.test(R), "trip only while there is no goal/hunt/force"]];
 });
 T("FP1 follow: when smart_move says no path, the Warrior and the Priest nudge a few pixels and retry soon, then reach the leader once a path exists", async (w) => {
   const L = make_char(w, ROSTER.ranger.name, { x: 400, y: 0, hp: 1000, max_hp: 1000 });
@@ -3744,10 +3746,44 @@ const skip_r4 = [[true, "skipped: this Ranger has no step table (v4)"]];
 const MERCH_SLOT = /AL\.lead\.create/.test(RANGER_SRC) ? "2" : "3", PRIEST_SLOT = /AL\.lead\.create/.test(RANGER_SRC) ? "5" : "7";
 const HAS_LEAD = /AL\.lead\.create/.test(RANGER_SRC);
 const skip_lead = [[true, "skipped: no party lead module in this build (v5)"]];
+T("GRP1 group trip: the leader runs low, the whole party goes to town together, gets its potions and comes back together", async (w) => {
+  if (!IS_R5 || !process.env.PRIEST_FILE) return skip_r4;
+  global.GROUP_ON = true;
+  try {
+    const M = COUR_MERCH(w);
+    const L = party_ranger(w, "SexyDexy", { support: true }, [["hpot1", 30], ["mpot1", 30]]);
+    const P = priest_char(w, { x: 380, y: 1066 }); add_item(P, "hpot1", 12); add_item(P, "mpot1", 12);
+    await w.clock.run(2400);
+    return [[logged(w, "SexyDexy", /GROUP TRIP: SexyDexy is low on potions/), "group trip started"], [logged(w, "SexyHexy", /RETREAT: the leader/), "the Priest was sent to town too"],
+      [!logged(w, "SexyDexy", /no follower Ranger is online/), "no solo trip"], [qty(L, "hpot1") >= 245 && qty(L, "mpot1") >= 245, "leader restocked: " + qty(L, "hpot1") + "/" + qty(L, "mpot1")],
+      [logged(w, "SexyDexy", /GROUP TRIP over/), "trip over, everybody back together"]];
+  } finally { global.GROUP_ON = false; }
+});
+T("GRP2 group trip: while a monster is on the Priest nobody leaves and the Ranger shoots normal attacks only (no 3shot / 5shot)", async (w) => {
+  if (!IS_R5 || !process.env.PRIEST_FILE) return skip_r4;
+  global.GROUP_ON = true;
+  try {
+    const M = COUR_MERCH(w);
+    const L = party_ranger(w, "SexyDexy", { support: true }, [["hpot1", 30], ["mpot1", 30]]);
+    const P = priest_char(w, { x: 380, y: 1066 }); add_item(P, "hpot1", 12); add_item(P, "mpot1", 12);
+    const calls = { multi: 0, plain: 0 };
+    const us = L.sb.use_skill; L.sb.use_skill = (n, ...a) => { if (/^[35]shot$|^piercingshot$/.test(n)) calls.multi++; return us ? us.call(L.sb, n, ...a) : Promise.resolve({}); };
+    const at = L.sb.attack; L.sb.attack = (...a) => { calls.plain++; return at ? at.apply(L.sb, a) : Promise.resolve({}); };
+    for (let i = 0; i < 4; i++) L.sb.parent.entities["gm" + i] = { id: "gm" + i, type: "monster", mtype: "bee", visible: true, dead: false, x: 400 + 8 * i, y: 1066, hp: 1e9, max_hp: 1e9, attack: 1, target: "SexyHexy" };
+    await w.clock.run(90);
+    return [[logged(w, "SexyDexy", /GROUP TRIP: SexyDexy is low on potions/), "group trip started"], [logged(w, "SexyDexy", /GROUP TRIP: waiting for/), "waiting for everybody to be out of the fight"],
+      [!logged(w, "SexyDexy", /everybody to town now/), "nobody left for town yet"], [calls.multi === 0, "multishots / piercing used: " + calls.multi]];
+  } finally { global.GROUP_ON = false; }
+});
+T("GRP3 group trip hold: the Warrior pulls and uses Agitate / War Cry only when not holding, both followers fight only monsters already on the party", async (w) => {
+  const W = _read0("AutoWarrior v5.js"), P = _read0("AutoPriest v4.js"), R = _read0("AutoRanger v4.js");
+  return [[/CFG\.PULL && !R\.hold_on\(\)/.test(W) && /CFG\.AGITATE && !R\.hold_on\(\)/.test(W) && /CFG\.WARCRY && !R\.hold_on\(\)/.test(W), "Warrior: no pull, Agitate or War Cry while holding"],
+    [/R\.hold_on\(\) && !R\.engaged\(target0\)/.test(P), "Priest: only engaged monsters while holding"], [/hold: !!\(R\.group && R\.group\.phase === "hold"\)/.test(R), "the leader's party_state carries hold"]];
+});
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");
-  const want = "survive,boar,retreat,standhand,danger,destroy,courier,ladder,housekeeping,defend,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
+  const want = "survive,boar,retreat,grouptrip,standhand,danger,destroy,courier,ladder,housekeeping,defend,grouphold,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
   return [[got === want, "order is " + got]];
 });
 T("RS2 ranger step table: set(\"ranger_status\",\"1\") prints which step used the loop and clears the key", async (w) => {

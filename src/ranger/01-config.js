@@ -94,6 +94,9 @@
     COURIER_KEEP: 20, // ...but only while he keeps at least this many himself
     COURIER_JUNK_EACH: 30, // junk items each other Ranger / the Warrior / the Priest gives the courier per trip (limited by the courier's free slots; was 12)
     COURIER_GOLD_KEEP: 5000, // the others give the courier gold above this, so it can pay the Merchant
+    GROUP_TRIP: true, // Sean 2026-12-06: no more solo junk / potion runs: when anybody needs the Merchant the WHOLE party goes together. First everybody holds (no new pulls, the Ranger shoots normal attacks only, no 3shot / 5shot) until nobody is under attack, then all go to town, the Ranger does the Merchant trip with the others standing by, and all come back together
+    GROUP_HOLD_MAX_MS: 240000, // a member that stays in a fight this long: go anyway
+    GROUP_CALM_FRESH_MS: 10000, // a member whose last report is older than this does not count (offline)
     COURIER_COOLDOWN_MS: 120000, // earliest next trip after one ended
     GEAR_READY_MAX_MS: 1200000, // a "gear is waiting" message from the Merchant starts a trip for this long
     COURIER_MAX_MS: 900000, // the leader gives up on a trip after this long

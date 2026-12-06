@@ -109,6 +109,7 @@
             y: Number.isFinite(+d.y) ? +d.y : undefined,
             busy: !!d.busy,
             basher: d.basher === true,
+            calm: d.calm !== false,
           };
         }
         return;

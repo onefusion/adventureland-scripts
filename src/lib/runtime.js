@@ -221,6 +221,20 @@ AL.runtime = (function () {
       const names = R.party_members().map((e) => e.name).concat([CFG.PARTY_LEADER, CFG.TANK_NAME, CFG.PRIEST_NAME, character.name].filter(Boolean));
       return AL.engage.attackers(parent.entities, names, character, radius);
     };
+    // Sean 2026-12-06 (group trip): a monster that already targets somebody in my party
+    R.engaged = function (e) {
+      if (!e || !e.target) return false;
+      const names = R.party_members().map((x) => x.name).concat([CFG.PARTY_LEADER, CFG.TANK_NAME, CFG.PRIEST_NAME, character.name].filter(Boolean));
+      return names.indexOf(e.target) !== -1;
+    };
+    // nobody in the party is under attack near me
+    R.calm = function () {
+      return R.attackers(700).length === 0;
+    };
+    // true while the leader asks everybody to hold: fight only what is already on the party, pull nothing, no area skills
+    R.hold_on = function () {
+      return !!(S.leader && now() - S.leader.at < CFG.STATE_STALE_MS && S.leader.hold);
+    };
     // true = the leader is running back to town, or to the Grinch's post and I am not there yet: run, fight nothing on the way
     R.town_bound = function () {
       const L = S.leader;
@@ -249,6 +263,7 @@ AL.runtime = (function () {
     // the extra party_state fields both followers read
     R.state_extra = (d) => ({
       town: !!d.town,
+      hold: !!d.hold,
       priest_on: !!d.priest_on,
       rally: d.rally && typeof d.rally === "object" && typeof d.rally.map === "string" ? { map: d.rally.map.slice(0, 40), x: Number(d.rally.x) || 0, y: Number(d.rally.y) || 0 } : null,
     });
@@ -454,6 +469,7 @@ AL.runtime = (function () {
           x: Math.round(character.x),
           y: Math.round(character.y),
           busy: false,
+          calm: R.calm(),
         }, extra))
       );
     };

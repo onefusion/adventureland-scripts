@@ -536,6 +536,7 @@
         return pick;
       }
     }
+    if (R.group) return null; // group trip: only monsters that are already on the party (above), nothing new
     if (fe) {
       R.lock = fe.id;
       return fe;
@@ -592,6 +593,11 @@
             me: character.name, tank: CFG.TANK_NAME, courage: SAFETY.courage_of(character, false), mcourage: SAFETY.courage_of(character, true),
           });
     let res, five, three;
+    if (R.group) { // Sean 2026-12-06: group trip: normal attacks only, a 3shot / 5shot / piercing shot could wake up new monsters
+      res = await call(() => attack(target));
+      if (!res.failed) reduce_cooldown("attack", (character.ping || 0) * 0.95);
+      return;
+    }
 
     // the mark is the condition "marked" (skill huntersmark, 10 s, cooldown 10 s)
     const mark = target.s && (target.s.marked || target.s.huntersmark);

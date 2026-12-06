@@ -29,6 +29,7 @@
   }
   function courier_check() {
     if (!courier_on() || !is_leader()) return;
+    if (CFG.GROUP_TRIP) group_tick();
     if (R.trip) {
       if (now() - R.trip.at > CFG.COURIER_MAX_MS) {
         say(
@@ -39,10 +40,12 @@
         );
         R.trip = null;
         R.courier_next = now() + CFG.COURIER_COOLDOWN_MS;
+        group_end("the trip took too long");
       }
       return;
     }
-    if (now() < R.courier_next) return;
+    if (R.group) return; // a group trip is being prepared (holding)
+    if (now() < R.courier_next && !(CFG.GROUP_TRIP && potion_need())) return; // my own emergency never waits for the cooldown
     const members = {};
     let trigger = null;
     const topoff_check = !!(R.boss && !R.boss.topped && now() - R.boss.started > 10000);
@@ -91,6 +94,10 @@
       gear = true;
     }
     if (!trigger) return;
+    if (CFG.GROUP_TRIP) {
+      group_start(trigger, members, gear);
+      return;
+    }
     let best = null;
     for (const n of CFG.PARTY_MEMBERS) {
       if (n === character.name) continue;
@@ -195,6 +202,7 @@
           d.ok ? "#5BCB5B" : "#CF575F"
         );
         R.trip = null;
+        group_end(d.ok ? "" : "failed: " + (d.reason || "?"));
         R.gear_ready_at = 0; // the Merchant says again at his next sweep if more is waiting
         R.courier_next = now() + CFG.COURIER_COOLDOWN_MS;
       }
@@ -350,7 +358,7 @@
       alive()
     ) {
       if (await ladder_tick()) break; // died
-      const pos = is_leader() ? R.field || CFG.FARM_SPOT : leader_pos(); // v5: on his own trip the leader walks back to where the Warrior and the Priest stayed
+      const pos = R.group ? null : is_leader() ? R.field || CFG.FARM_SPOT : leader_pos(); // Sean 2026-12-06: in a group trip the others are beside me // v5: on his own trip the leader walks back to where the Warrior and the Priest stayed
       if (
         pos &&
         (character.map !== pos.map || d2(character, pos) > CFG.FOLLOW_RADIUS)
@@ -447,6 +455,7 @@
       const missed = await courier_deliver(C);
       ok = !missed.length;
       if (!ok) reason = "never met " + missed.join(", ");
+      if (R.group && R.field) await travel({ map: R.field.map, x: R.field.x, y: R.field.y }, 90000, "back to the field with the party"); // the others follow
     } catch (e) {
       reason = (e && e.message) || String(e);
       say("Courier error: " + reason, "#CF575F");
