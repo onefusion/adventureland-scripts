@@ -278,13 +278,23 @@
     }
     return o.join("|");
   };
+  // says how many stands are in the bag (once per change). Runs on its own timer, so it shows even when the scheduler never gets to the stand test.
+  function stand_count_note() {
+    if (!CFG.STAND_TEST_ENABLED || !character.items) return;
+    const n_stands = stand_items().length;
+    if (S.standtest_seen === n_stands) return;
+    S.standtest_seen = n_stands;
+    say("Stand test: " + n_stands + " stand(s) in the bag" + (n_stands >= 2 ? (stand_verified() ? " - already verified for this number" : " - the test starts when he is idle (not during a job or a boss-event quiet period)") : " - the test needs 2 or more (buy another Merchant Stand and put it in the bag)"), "#51D2E1");
+  }
+  setInterval(() => {
+    try {
+      if (alive()) stand_count_note();
+    } catch (e) {}
+  }, 10000);
+  setTimeout(() => alive() && stand_count_note(), 5000);
   function stand_test_due() {
     if (!CFG.STAND_TEST_ENABLED) return false;
-    const n_stands = stand_items().length;
-    if (S.standtest_seen !== n_stands) {
-      S.standtest_seen = n_stands;
-      say("Stand test: " + n_stands + " stand(s) in the bag" + (n_stands >= 2 ? (stand_verified() ? " - already verified for this number" : " - the test starts about a minute after this line, when he is idle") : " - the test needs 2 or more (buy another Merchant Stand and put it in the bag)"), "#51D2E1");
-    }
+    stand_count_note();
     if (has_jobs() || is_paused()) return false;
     try {
       if (String(get("stand_retest") || "")) {
