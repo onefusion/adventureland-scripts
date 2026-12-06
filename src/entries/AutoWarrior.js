@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots || !AL.cruise) {
     game_log("[Warrior] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Warrior"), slot: AL.config.for_script("Warrior").SELF_CODE_SLOT, restart: AutoWarriorV5 }), 60000);
     return;
@@ -80,6 +80,7 @@ try {
     PRIEST_WAIT_MAX_MS: 120000,
     FIGHT_BACK: true, // a monster that targets anybody in the party within FIGHT_BACK_PX is the task at once
     FIGHT_BACK_PX: 600,
+    CRUISE: true, // Sean 2026-12-05: the Ranger and the Warrior travel at the Priest's speed (cruise); she only makes sure she carries no cap
     AUTO_ATTRIBUTES: "str", // new attribute points go here; "" = leave them
     FOLLOW_FAR_PX: 120, // farther than this from the leader -> walk to him (melee: he must stay close to the fight)
     FOLLOW_SPREAD_PX: 60, // random offset around the leader so the party does not stack on one pixel
@@ -232,6 +233,10 @@ try {
   const LEAD = AL.lead.create(Object.assign(AL.config.lead_env(character.name, "warrior"), { CFG, say, alive, busy: () => AL.lead.fight_near([CFG.PARTY_LEADER, CFG.TANK_NAME].filter(Boolean), 500), hooks: { reload: () => AL.reengage({ say, slot: CFG.SELF_CODE_SLOT, restart: AutoWarriorV5 }) } })); // stage 4: hello heartbeats, hand-over messages, Hold from the lead
   setInterval(() => { try { LEAD.tick(); } catch (e) {} }, 5000);
   AL.goo.start({ say, alive, cls: "warrior" }); // Goo Brawl (Sean 2026-11-23)
+  if (CFG.CRUISE) AL.cruise.start({ priest: CFG.PRIEST_NAME, say, alive, engaged: () => { // Sean 2026-12-05
+    const t = get_target();
+    return R.town_bound() || R.attackers(600).length > 0 || (!!t && t.type === "monster" && !t.dead && d2(character, t) < 500);
+  } });
   if (CFG.AUTO_ATTRIBUTES) AL.attrs.start({ stat: CFG.AUTO_ATTRIBUTES, say, alive, busy: () => R.attackers(600).length > 0 }); // Sean 2026-12-05
   character.on("cm", function (m) {
     if (!alive()) return;

@@ -43,6 +43,10 @@
   setInterval(() => { try { LEAD.tick(); } catch (e) {} }, 5000);
   AL.goo.start({ say, alive, cls: "ranger" }); // Goo Brawl (Sean 2026-11-23)
   if (CFG.AUTO_ATTRIBUTES) AL.attrs.start({ stat: CFG.AUTO_ATTRIBUTES, say, alive, busy: () => AL.engage.attackers(parent.entities, [character.name], null).length > 0 }); // Sean 2026-12-05
+  if (CFG.CRUISE) AL.cruise.start({ priest: CFG.PRIEST_NAME, say, alive, engaged: () => { // Sean 2026-12-05: the party travels at the Priest's speed
+    const t = get_target();
+    return town_bound() || grinch_fight() || attackers_now().length > 0 || (!!t && t.type === "monster" && !t.dead && d2(character, t) < 500);
+  } });
   character.on("cm", function (m) {
     if (!alive()) return;
     try {

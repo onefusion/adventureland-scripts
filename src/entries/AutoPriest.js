@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots || !AL.cruise) {
     game_log("[Priest] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Priest"), slot: AL.config.for_script("Priest").SELF_CODE_SLOT, restart: AutoPriestV5 }), 60000);
     return;
@@ -73,6 +73,7 @@ try {
     TANK_FOLLOW: true, // v5 (Sean 2026-11-18 17:03): stay with the Warrior (TANK_NAME) when he moves up to a monster, so her heals reach him; the leader is followed only when the Warrior is not known (not in view, no fresh report, other map)
     TANK_NEAR_PX: 80, // walk to the Warrior when farther than this (kept under her heal range)
     TANK_POS_FRESH_MS: 6000, // a position the Warrior reported by message counts this long
+    CRUISE: true, // Sean 2026-12-05: the Ranger and the Warrior travel at the Priest's speed (cruise); she only makes sure she carries no cap
     AUTO_ATTRIBUTES: "int", // new attribute points go here; "" = leave them
     FIGHT_BACK: true, // a monster that targets anybody in the party is her target too
     FOLLOW_FAR_PX: 160, // farther than this from the leader -> walk to him (the Priest's heal range is about 120)
@@ -163,6 +164,7 @@ try {
   const LEAD = AL.lead.create(Object.assign(AL.config.lead_env(character.name, "priest"), { CFG, say, alive, busy: () => AL.lead.fight_near([CFG.PARTY_LEADER, CFG.TANK_NAME].filter(Boolean), 500), hooks: { reload: () => AL.reengage({ say, slot: CFG.SELF_CODE_SLOT, restart: AutoPriestV5 }) } })); // stage 4: hello heartbeats, hand-over messages, Hold from the lead
   setInterval(() => { try { LEAD.tick(); } catch (e) {} }, 5000);
   AL.goo.start({ say, alive, cls: "priest" }); // Goo Brawl (Sean 2026-11-23)
+  if (CFG.CRUISE) AL.cruise.start({ priest: null, say, alive, engaged: () => false });
   if (CFG.AUTO_ATTRIBUTES) AL.attrs.start({ stat: CFG.AUTO_ATTRIBUTES, say, alive, busy: () => R.attackers(600).length > 0 }); // Sean 2026-12-05
   character.on("cm", function (m) {
     if (!alive()) return;

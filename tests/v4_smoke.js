@@ -203,7 +203,7 @@ function make_char(world, name, o, script, overrides) {
   sb.unequip = (slot) => { const it = ch.slots[slot]; if (it) { const f = ch.items.findIndex((x) => !x); if (f >= 0) ch.items[f] = { name: it.name, level: it.level || 0 }; } delete ch.slots[slot]; ch.unequipped = (ch.unequipped || []).concat(slot); return Promise.resolve({}); };
   sb.is_on_cooldown = () => false; sb.use_skill = () => Promise.resolve({}); sb.attack = () => Promise.resolve({});
   sb.loot = () => {}; sb.get_target = () => null; sb.change_target = () => {}; sb.is_in_range = () => ch.in_range !== false; sb.reduce_cooldown = () => {};
-  sb.respawn = () => Promise.resolve({});
+  sb.respawn = () => Promise.resolve({}); sb.cruise = (v) => { (ch.cruise = ch.cruise || []).push(v); return Promise.resolve({}); };
   sb.wait_for = (cond, ms) => new Promise((res, rej) => { const t0 = world.clock.t; const poll = () => { let ok = false; try { ok = cond(); } catch (e) {} if (ok) return res(true); if (world.clock.t - t0 >= ms) return rej({ reason: "timed out" }); world.clock.set(poll, 100); }; poll(); });
   const NPC = { monsterhunter: { map: "main", x: 126, y: -413 }, fancypots: { map: "main", x: -60, y: -100 }, basics: { map: "main", x: -89, y: -165 }, scrolls: { map: "main", x: -150, y: -60 }, newupgrade: { map: "main", x: -140, y: -90 }, monsterhunter: { map: "main", x: 126, y: -413 }, ornaments: { map: "winterland", x: -137, y: -193 }, mistletoe: { map: "winter_inn", x: 94, y: -181 }, santa: { map: "winterland", x: 1242, y: -1631 }, craftsman: { map: "main", x: 92, y: 670 }, mcollector: { map: "main", x: 81, y: -283 }, lotterylady: { map: "main", x: -341, y: 168 }, lostandfound: { map: "woffice", x: -24, y: -178 }, exchange: { map: "main", x: -300, y: -250 } };
   sb.find_npc = (n) => NPC[n] || null;
@@ -4628,6 +4628,41 @@ T("STT2 stand self-test: stands that share their slots -> fails, nothing left up
   await w.clock.run(300);
   const saved = JSON.parse(w.store["Goodies:stand_test"] || "{}");
   return [[logged(w, "Goodies", /Stand test: FAILED/), "failed line"], [saved.ok === false, "saved " + JSON.stringify(saved)]];
+});
+const priest_ent = (speed) => ({ id: "SexyHexy", name: "SexyHexy", type: "character", x: 20, y: 0, map: "main", speed, hp: 500, max_hp: 500, visible: true });
+T("CR1 cruise: the Warrior is capped to the Priest's speed while he travels, lifted when a monster attacks, capped again when calm", async (w) => {
+  const W = warrior_char(w, { x: 0, y: 0 });
+  const E = W.sb.parent.entities; E.SexyHexy = priest_ent(52);
+  await w.clock.run(8);
+  const capped = (W.cruise || []).slice();
+  E.m9 = { id: "m9", type: "monster", mtype: "bee", x: 30, y: 0, map: "main", hp: 100, max_hp: 100, target: ROSTER.warrior.name, visible: true, dead: false };
+  await w.clock.run(4);
+  const lifted = (W.cruise || []).slice(-1)[0];
+  delete E.m9;
+  await w.clock.run(10);
+  return [[capped[capped.length - 1] === 52, "capped at 52: " + JSON.stringify(capped)], [lifted === 500, "lifted when attacked: " + lifted], [(W.cruise || []).slice(-1)[0] === 52, "capped again: " + JSON.stringify(W.cruise)]];
+});
+T("CR2 cruise: the Priest only lifts any old cap, and a character without a known Priest speed is not capped", async (w) => {
+  const P = priest_char(w, { x: 0, y: 0 });
+  const W = warrior_char(w, { x: 0, y: 0 });
+  await w.clock.run(8);
+  return [[JSON.stringify(P.cruise) === "[500]", "Priest: " + JSON.stringify(P.cruise)], [!(W.cruise || []).some((v) => v < 500), "Warrior, Priest not in view: " + JSON.stringify(W.cruise)]];
+});
+T("CR3 cruise: a server that refuses it three times switches the feature off with a message", async (w) => {
+  const W = warrior_char(w, { x: 0, y: 0 });
+  let n = 0; W.sb.cruise = () => { n++; return Promise.reject({ reason: "nope" }); };
+  W.sb.parent.entities.SexyHexy = priest_ent(52);
+  await w.clock.run(30);
+  return [[n === 3 && logged(w, ROSTER.warrior.name, /CRUISE: the server did not accept cruise\(52\) 3 times/), "tries " + n]];
+});
+T("CR4 cruise: the lead Ranger is capped to the Priest's speed when calm and lifted when a monster attacks him", async (w) => {
+  const R_ = ranger_char(w, { x: 387, y: 1066, speed: 70 }, [["hpot1", 600], ["mpot1", 600], ["hpot0", 300], ["mpot0", 300]]);
+  const E = R_.sb.parent.entities; E.SexyHexy = Object.assign(priest_ent(52), { x: 400, y: 1066 }); E.SexyHexy.map = R_.sb.character.map;
+  await w.clock.run(10);
+  const capped = (R_.cruise || []).slice(-1)[0];
+  E.m8 = { id: "m8", type: "monster", mtype: "bee", x: 420, y: 1066, map: R_.sb.character.map, hp: 100, max_hp: 100, target: ROSTER.ranger.name, visible: true, dead: false };
+  await w.clock.run(4);
+  return [[capped === 52, "capped: " + JSON.stringify(R_.cruise)], [(R_.cruise || []).slice(-1)[0] === 500, "lifted when attacked: " + JSON.stringify(R_.cruise)]];
 });
 // ----------------------------------------------------------------------------------------------------------------
 (async () => {

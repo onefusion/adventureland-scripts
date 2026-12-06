@@ -29,6 +29,7 @@
     PRIEST_WAIT: true, // Sean 2026-12-05: the Priest is slower than the others: no opening fire until she is within PRIEST_NEAR_PX, unless a monster is on me or the Warrior (AL.engage.priest_gate)
     PRIEST_NEAR_PX: 260,
     PRIEST_WAIT_MAX_MS: 120000, // a Priest that is running but never arrives (stuck): attack anyway after this long
+    CRUISE: true, // Sean 2026-12-05: while travelling (no fight, no retreat) the speed is capped to the Priest's, so the party stays together
     AUTO_ATTRIBUTES: "dex", // new attribute points go here; "" = leave them
     FIGHT_BACK: true, // Sean 2026-12-05: a monster that targets anybody in the party is the task at once (walks are dropped), except on a run back to town or to the Grinch
     FOCUS_MAX_AGE_MS: 5000,
