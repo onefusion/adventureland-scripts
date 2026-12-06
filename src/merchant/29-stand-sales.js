@@ -385,14 +385,16 @@
     );
     return go_home();
   }
-  sched_add({
+  // Sean: the stand test is important, so it goes FIRST in the scheduler (it is due only once, until the stand count changes)
+  SCHED.tasks.unshift(sched_add({
     name: "standtest",
     label: "Stand test",
     due: () => stand_test_due(),
     run: () => stand_selftest(),
     on: () => CFG.STAND_TEST_ENABLED,
     next: () => S.standtest_next || 0,
-  });
+  }));
+  SCHED.tasks.pop(); // sched_add also pushed it at the end; the first entry is the one that counts
   sched_add({
     name: "standsale",
     label: "Stand sales",

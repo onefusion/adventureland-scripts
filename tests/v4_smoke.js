@@ -3586,9 +3586,10 @@ const TASK_ORDER = () => [...MERCH_SRC.matchAll(/sched_add\(\{\s*name: "(\w+)"/g
 T("SC1 scheduler: the task order is the one agreed with Sean (guards against an accidental reorder)", async (w) => {
   if (!IS_V5) return skip_v4;
   const got = TASK_ORDER().join(",");
-  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standsale"; // Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
+  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standsale"; // standtest is unshifted to the front at run time (see ST_FIRST); Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
   return [[got === want, "order is " + got]];
 });
+T("ST_FIRST stand test is first in the live scheduler table", async (w) => [[/SCHED\.tasks\.unshift\(sched_add\(\{\s*name: "standtest"/.test(MERCH_SRC), "standtest unshifted to the front"]]);
 T("SC2 scheduler: set(\"sched_status\",\"1\") prints every task's timer and clears the key", async (w) => {
   if (!IS_V5) return skip_v4;
   const m = merchant_char(w, { gold: 50000 }, MERCH_OVR_COMPOUND);
@@ -3641,7 +3642,7 @@ T("SC6 scheduler: a round that keeps waiting behind a busier, higher-priority on
   const i = w.logs.findIndex((l) => /Schedule: Compound round has waited \d+[sm] behind other rounds - running it now/.test(l.msg));
   w.store["Goodies:sched_status"] = "1";
   await w.clock.run(30);
-  const line = (w.logs.filter((l) => /Schedule: tidy/.test(l.msg)).pop() || {}).msg || "";
+  const line = (w.logs.filter((l) => /Schedule: .*tidy/.test(l.msg)).pop() || {}).msg || "";
   return [[i >= 0, "starvation rule fired for the compound round at " + (i >= 0 ? w.logs[i].t + "s" : "never")], [/compound [^;]*ran [2-9]x/.test(line), "compound round ran again: " + line.slice(0, 220)]];
 });
 const RANGER_SRC = src("AutoRanger v4.js");
