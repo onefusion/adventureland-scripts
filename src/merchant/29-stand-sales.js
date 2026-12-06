@@ -103,6 +103,20 @@
   }
   const stand_label = (c) => (c.stack ? c.name : c.name + " +" + c.level);
   const stand_view = (idx) => ({ idx, listed: stand_listed().map((x) => ({ n: x.n, it: Object.assign({}, x.it) })), free: stand_free(idx === stand_items()[0]) });
+  // waits until the trade slots stop changing (stable for 1.5 s, at most 6 s): the server updates them some time after a stand opens
+  async function settle_slots() {
+    let last = snap_slots(), since = now();
+    const t0 = now();
+    while (now() - since < 1500 && now() - t0 < 6000) {
+      await wait(300);
+      const cur = snap_slots();
+      if (cur !== last) {
+        last = cur;
+        since = now();
+      }
+    }
+    return last;
+  }
   async function switch_stand(idx) {
     if (character.stand) {
       await call(() => close_stand());
@@ -110,7 +124,7 @@
     }
     await call(() => (idx === undefined ? open_stand() : open_stand(idx)));
     const r = await call(() => wait_for(() => !!character.stand, 3000));
-    await wait(800); // the trade slots follow the stand that is open
+    await settle_slots(); // the trade slots follow the stand that is open (they can lag behind the open)
     return !r.failed;
   }
   const slots_print = (v) => JSON.stringify(v.listed.map((x) => [x.n, x.it.name, x.it.rid, x.it.q]));
@@ -270,6 +284,8 @@
       return false;
     }
   };
+  // "14 listing(s): hpot0,mpot0,..." for the test report
+  const brief_slots = (snap) => (snap ? snap.split("|").length + " listing(s): " + snap.split("|").map((x) => x.split(":")[0] + "=" + x.split(":")[1]).join(",") : "nothing");
   const snap_slots = () => {
     const o = [];
     for (let n = 1; n <= trade_slot_count(); n++) {
@@ -328,9 +344,11 @@
     try {
       check(await switch_stand(idx[0]), "first stand opens");
       const a0 = snap_slots();
+      lines.push("info: first stand shows " + brief_slots(a0));
       check(trade_slot_count() >= 16, "first stand shows " + trade_slot_count() + " trade slots");
       check(await switch_stand(idx[1]), "second stand opens");
       const b0 = snap_slots();
+      lines.push("info: second stand shows " + brief_slots(b0));
       check(trade_slot_count() >= 16, "second stand shows " + trade_slot_count() + " trade slots");
       check(!(a0 && a0 === b0), "the two stands show different listings (" + (a0 ? "first has " + a0.split("|").length + " listing(s)" : "first is empty, so this cannot tell yet") + ")");
       let slot = 0;
@@ -345,7 +363,9 @@
         if (!t.failed && !up.failed) {
           const b1 = snap_slots();
           check(await switch_stand(idx[0]), "back to the first stand");
-          check(snap_slots() === a0, "the first stand did not change when the second got a listing");
+          const a1 = snap_slots();
+          lines.push("info: first stand again shows " + brief_slots(a1));
+          check(a1 === a0, "the first stand did not change when the second got a listing");
           await call(() => close_stand());
           await call(() => wait_for(() => !character.stand, 3000));
           await wait(800);
