@@ -53,7 +53,8 @@
     FOLLOW_RADIUS: 160, // idle followers stay this close to the leader
     FARM_SPOT: { map: "main", x: 496, y: 1068 }, // bees (best drops and gold). Scorpions (quivers): x 1578, y -168 with TARGET_TYPES ["scorpion"] and MAX_DIFFICULTY 1. Snakes: x -155, y 1852
     FARM_ROTATE_MS: 15 * 60000, // (Sean 2026-11-21) the base farm moves to the next monster of FARM_ROTATION after this long even when no hunt ended (a hunt-less hour used to stay on one monster all day); 0 = only after a hunt
-    FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"], // (Sean 2026-11-19) farm in rotation: after every finished hunt the base farm moves to the next monster of this list and stays there until the next hunt ends (Poison Sacks, Armadillo Scales, Croc Scales). [] = no rotation (FARM_MONSTER only). Which one is next is kept in set("farm_rot_idx")
+    FARM_ROTATION: ["poisio"], // Sean 2026-12-06: Poison Sacks only (venomband: 12 each). Before: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"]
+    // // (Sean 2026-11-19) farm in rotation: after every finished hunt the base farm moves to the next monster of this list and stays there until the next hunt ends (Poison Sacks, Armadillo Scales, Croc Scales). [] = no rotation (FARM_MONSTER only). Which one is next is kept in set("farm_rot_idx")
     FARM_MONSTER: "poisio", // v5 (Sean 2026-11-18 23:46): the base farm is now the Poisios (main map, -262..20 x 1198..1522): a Poison Sack sells for about 1,000 gold, a Bee Wing for 25, and they drop less often so they fill the bag and bank more slowly. Set "" for the bees again (FARM_SPOT / TARGET_TYPES below). (older note:)  v5 (Sean 2026-11-17: rats were tried, off again - Rats drop only rattail; the Mansion Gold Earring is a map drop): a monster type (G.monsters key, e.g. "arcticbee", "poisio", "rat") to farm instead of the bees: FARM_SPOT becomes the centre of its nearest spawn box and TARGET_TYPES is set to it. "" = the FARM_SPOT / TARGET_TYPES above. Needs MAX_DIFFICULTY that allows it (poisio hits hard: 1)
     FARM_RADIUS: 100, // idle farther than this from FARM_SPOT -> walk back
     // --- who to attack -------------------------------------------------
@@ -134,7 +135,8 @@
     TALLY_URL: "", // Sean 2026-11-23: the Apps Script web app URL that appends each GOAL_TALLY session to a Google Sheet (empty = off). Set it without a code change:  set("tally_url", "https://script.google.com/macros/s/.../exec")
     GOAL_MAX_HP: 1000000, // never farm monsters with more HP than this
     GOAL_MAX_TTK_S: 900, // skip a goal when one kill would take longer than this (estimated: HP / (attack x frequency x HUNT_EFFICIENCY))
-    GOAL_MAX_DIFFICULTY: 1, // the game's HP-bar rating, as for hunts
+    GOAL_MAX_DIFFICULTY: 2, // Sean 2026-12-06: was 1 - the Omega Snakes (rating 2) are venomband goals now; the trio is strong enough since the attribute points
+    // // the game's HP-bar rating, as for hunts
     GOAL_WAIT_MS: 120000, // at the spawn and none in view for this long: not respawned yet - rest the goal for the monster's respawn time
     GOAL_MAX_PATH_FAILS: 6,
     // v5: a monster with SEVERAL spawn areas (the Phoenix has 5 on this server and picks one at random each respawn, "randomrespawn") is searched area by area:
@@ -163,9 +165,13 @@
       }, // main map: Earring of Dexterity 12%; Storm Feather (the Wind Belt needs 40) also drops
       // Dracul (Sean 2026-11-21, ON): 240,000 HP, magical 245 at range 120, one target, respawns every 18 min. Drops 10% EACH of the Strength / Intelligence / Dexterity earrings, 3% Dracul's Attire (lifesteal chest), 5% Fire Staff.
       // Only the Cave of Beginnings (batcave) spawn has a box the goal code can walk to; the Cave of Darkness entry has none. The Warrior swaps to his resistance set (magical, 240k HP is above ALT_MIN_HP).
-      { type: "mvampire", session_min: 20, every_min: 20, want: ["strearring", "intearring", "dexearring", "mcape", "firestaff"] },
+      { type: "mvampire", session_min: 20, every_min: 20, want: ["strearring", "intearring", "dexearring", "mcape", "firestaff"], enabled: false }, // Sean 2026-12-06: OFF while the Venom Band materials are farmed
       // Froggies (Sean 2026-11-23): evasion 99 (slow to kill), only 2 at a time on the main map (box -1353..-896, 720..1516). They drop Old Paper Money (the game data says 1 in 100,000, Sean saw 1 in 25 kills): Xyn turns it into 800+ shells. Ten minutes out of every hour. A Grinch event overrides the goal like any other (boss events come first).
-      { type: "frog", session_min: 10, every_min: 60, want: ["5bucks", "seashell"] }, // Sean 2026-11-23 17:48: the party clears both Froggies in under 10 minutes, so 10 minutes in every hour (was 60 of every 360)
+      { type: "frog", session_min: 10, every_min: 60, want: ["5bucks", "seashell"], enabled: false }, // Sean 2026-12-06: OFF while the Venom Band materials are farmed
+      // Venom Band materials (Sean 2026-12-06, the crafting focus): per band 1 Verdant Core (Plantoids, desertland, 120k HP), 4 Snake Fangs (Omega Snakes, halloween map), 12 Poison Sacks (Poisios, main). The three goals rotate, 30 minutes each; the base farm is the Poisios.
+      { type: "osnake", session_min: 30, want: ["snakefang"] },
+      { type: "plantoid", session_min: 30, want: ["verdantcore"] },
+      { type: "poisio", session_min: 30, want: ["poison"] }, // Sean 2026-11-23 17:48: the party clears both Froggies in under 10 minutes, so 10 minutes in every hour (was 60 of every 360)
       // // Dracul, Cave of Darkness: respawns every ~18 min
       {
         type: "fireroamer",
@@ -182,7 +188,7 @@
     BOSS_WHEN_BEES_ONLY: ["grinch"], // v5 (Sean 2026-11-17): while the party is in bees-only mode (someone is below PARTY_BEES_UNTIL_LEVEL, e.g. the Priest) only these boss events are joined
     BOSS_EVENTS: [
       { type: "grinch", max_ms: 0, lose_ms: 5 * 60000, post: true, post_radius: 600 }, // Grinch: teleports in and out (3M HP on this server). post: true = the party WAITS at SAFE_SPOT (town) and shoots him when he is in range, it does not chase him; he counts as "around" while the server shows him within post_radius of the post
-      { type: "snowman", lose_ms: 30000 }, // Snowman: 1 damage per hit, melee only and slow - kite and shoot. v5 (Sean 2026-11-17): he does not teleport, so when the server stops reporting him live (and he is not in view) he counts as dead after 30 s, not 3 min
+      { type: "snowman", lose_ms: 30000, enabled: false }, // Sean 2026-12-06: Snowman focus OFF while the Venom Band materials are farmed (remove enabled: false to bring it back) // Snowman: 1 damage per hit, melee only and slow - kite and shoot. v5 (Sean 2026-11-17): he does not teleport, so when the server stops reporting him live (and he is not in view) he counts as dead after 30 s, not 3 min
     ],
     BOSS_STALE_MS: 90000, // during a boss event the followers wait this long for news from the leader (instead of STATE_STALE_MS) before they go back to the bees
     BOSS_MAX_MS: 15 * 60000, // v5: a boss event ends after this long (a boss entry can set its own max_ms; 0 = no cap, the Grinch has none)
@@ -193,7 +199,7 @@
     // --- monster hunts (Daisy, main town) --------------------------------
     // He picks up a hunt, checks whether he can finish it, and either goes after it or lets it expire.
     // Switch off / on from the game console without re-pasting:  set("monster_hunts", "off")  /  set("monster_hunts", "")
-    HUNT_ENABLED: true,
+    HUNT_ENABLED: false, // Sean 2026-12-06: monster hunts OFF while the party farms only the Venom Band materials (set back to true afterwards)
     HUNT_NPC: "monsterhunter", // Daisy
     HUNT_NPC_FALLBACK: { map: "main", x: 126, y: -413 }, // used if find_npc cannot place her
     HUNT_MAX_DIFFICULTY: 2, // the game's HP-bar rating: 0 easy, 1 medium, 2 hard. Sean 2026-12-05: no limit any more (the trio is strong enough since the attribute points)
