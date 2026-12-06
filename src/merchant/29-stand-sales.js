@@ -322,6 +322,46 @@
     if (S.standtest_next === undefined) S.standtest_next = now() + 60000;
     return stand_items().length >= 2 && !stand_verified() && now() >= S.standtest_next && free_slots() >= 2;
   }
+  // Diagnosis only (no trades): which call really opens a different stand? Logs what each way of opening shows.
+  async function stand_probe(idx, lines) {
+    const show = async (label, open) => {
+      try {
+        if (character.stand) {
+          await call(() => close_stand());
+          await call(() => wait_for(() => !character.stand, 3000));
+        }
+        const r = await call(open);
+        await call(() => wait_for(() => !!character.stand, 3000));
+        const sn = await settle_slots();
+        lines.push("probe: " + label + " -> " + (r && r.failed ? "call failed; " : "") + "stand=" + JSON.stringify(character.stand) + "; " + brief_slots(sn));
+      } catch (e) {
+        lines.push("probe: " + label + " -> error " + ((e && e.message) || e));
+      }
+    };
+    try {
+      lines.push("probe: stand items " + idx.map((i) => i + "=" + JSON.stringify(character.items[i])).join(" ; "));
+      await show("open_stand() with no number", () => open_stand());
+      await show("open_stand(" + idx[0] + ")", () => open_stand(idx[0]));
+      await show("open_stand(" + idx[1] + ")", () => open_stand(idx[1]));
+      await show("open_stand(item at " + idx[1] + ")", () => open_stand(character.items[idx[1]]));
+      if (typeof swap === "function") {
+        await call(() => swap(idx[0], idx[1]));
+        await wait(1200);
+        await show("after swap(" + idx[0] + "," + idx[1] + ") open_stand(" + idx[0] + ")", () => open_stand(idx[0]));
+        await show("after swap, open_stand(" + idx[1] + ")", () => open_stand(idx[1]));
+        if (character.stand) {
+          await call(() => close_stand());
+          await call(() => wait_for(() => !character.stand, 3000));
+        }
+        await call(() => swap(idx[0], idx[1])); // put them back
+        await wait(1200);
+        const back = stand_items();
+        lines.push("probe: stand items back at " + back.join(",") + (back.join(",") === idx.join(",") ? "" : " (NOT the original positions " + idx.join(",") + ")"));
+      } else lines.push("probe: swap() is not available");
+    } catch (e) {
+      lines.push("probe: stopped - " + ((e && e.message) || e));
+    }
+  }
   async function stand_selftest() {
     S.standtest_next = now() + 15 * 60000;
     const idx = stand_items();
@@ -378,6 +418,7 @@
           if (back) placed = null;
         }
       }
+      if (a0 && a0 === b0) await stand_probe(idx, lines); // the stands show the same slots: find out how (if at all) one can be picked
       for (let k = 2; k < idx.length; k++) {
         const o = await switch_stand(idx[k]);
         const s = snap_slots();
