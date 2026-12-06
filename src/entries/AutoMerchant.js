@@ -61,6 +61,7 @@ try {
   // @include ../merchant/25-sale-basher-market.js
   // @include ../merchant/26-sell-round-hold-bank-excess.js
   // @include ../merchant/29-stand-sales.js
+  // @include ../merchant/30-junk-math.js
   // @include ../merchant/28-gear-goals.js
   // @include ../merchant/27-status-report.js
   async function main() {

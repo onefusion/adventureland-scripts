@@ -3652,6 +3652,18 @@ T("STM3 stand sales: two listings of one stackable come back as ONE whole stack"
   const hc = listed(m).filter((x) => x.name === "hotchocolate");
   return [[hc.length === 1, "one listing: " + hc.length], [hc.reduce((a, x) => a + (x.q || 1), 0) === 11 + 765, "whole stack: " + hc.map((x) => x.q).join(",")]];
 }));
+T("JM1 junk math: set(\"junk_math\",\"1\") prints every kind of item with its value and fate, changes nothing, and clears the key", (w) => stand_new(async () => {
+  sales_world(w);
+  w.bank.items1.push({ name: "wcap", level: 3 });
+  const m = merchant_char(w, { gold: 50000 }, STM_OVR);
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  await w.clock.run(120);
+  const before = JSON.stringify(w.bank);
+  w.store["Goodies:junk_math"] = "1";
+  await w.clock.run(12);
+  const log = w.store["Goodies:junk_math_log"] || "";
+  return [[/wcap \+3 .*junk -> vendor/.test(log), "wcap +3 junk"], [/hotchocolate x765 .*stand \(bulk\)/.test(log), "hotchocolate stack on the stand"], [/hdagger \+0 .*vendor \(unusable/.test(log), "hdagger below the minimum -> vendor"], [/SUMMARY/.test(log), "summary line"], [w.store["Goodies:junk_math"] === "", "key cleared"], [JSON.stringify(w.bank) === before, "bank untouched"]];
+}));
 T("ST_FIRST stand test is first in the live scheduler table", async (w) => [[/SCHED\.tasks\.unshift\(sched_add\(\{\s*name: "standtest"/.test(MERCH_SRC), "standtest unshifted to the front"]]);
 T("SC2 scheduler: set(\"sched_status\",\"1\") prints every task's timer and clears the key", async (w) => {
   if (!IS_V5) return skip_v4;
