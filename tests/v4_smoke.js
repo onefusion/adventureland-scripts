@@ -51,7 +51,7 @@ const old_potions = (t) => global.SUPER_ON ? t : t.replace(/HP_POTION: "hpotx",/
 const old_sales = (t) => (global.SALES_ON ? t : t.replace(/STAND_SALES_ENABLED: true/, "STAND_SALES_ENABLED: false"));
 const old_stand = (t) => (global.STAND_NEW_ON ? t : t.replace(/STAND_MIN_VALUE: 30000000,/, "STAND_MIN_VALUE: 0,").replace(/STAND_AGING: true,/, "STAND_AGING: false,"));
 // Sean 2026-12-06: the party now farms only the Venom Band materials (hunts, snowman, frog and vampire goals off, three new goals). The older scenarios run with the config as it was; VENOM1 checks the shipped values (global.VENOM_ON).
-const old_focus = (t) => global.VENOM_ON ? t : t.replace(/HUNT_ENABLED: false, \/\/ Sean 2026-12-06[^\n]*/, "HUNT_ENABLED: true,").replace(/GOAL_MAX_DIFFICULTY: 2, \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, "GOAL_MAX_DIFFICULTY: 1,").replace(/FARM_ROTATION: \["poisio"\], \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, 'FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],').replace('{ type: "snowman", lose_ms: 30000, enabled: false }', '{ type: "snowman", lose_ms: 30000 }').replace(/(\{ type: "(?:mvampire|frog)", [^}]*?), enabled: false \}/g, "$1 }").replace(/\s*\{ type: "(?:osnake|plantoid|poisio)", session_min: 30, want: \[[^\]]*\] \},/g, "");
+const old_focus = (t) => global.VENOM_ON ? t : t.replace(/HUNT_ENABLED: false, \/\/ Sean 2026-12-06[^\n]*/, "HUNT_ENABLED: true,").replace(/GOAL_MAX_DIFFICULTY: 2, \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, "GOAL_MAX_DIFFICULTY: 1,").replace(/FARM_ROTATION: \["poisio", "fireroamer", "booboo"\], \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, 'FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],').replace('{ type: "snowman", lose_ms: 30000, enabled: false }', '{ type: "snowman", lose_ms: 30000 }').replace(/(\{ type: "(?:mvampire|frog)", [^}]*?), enabled: false \}/g, "$1 }").replace(/\s*\{ type: "(?:osnake|plantoid|poisio)", session_min: 30, want: \[[^\]]*\] \},/g, "");
 const old_junk = (t) => global.JUNK_ANY_ON ? t : t.replace(/const junk_max_level = 99; \/\/ Sean 2026-12-06[^\n]*/, "const junk_max_level = 0; // nothing upgraded above this level is junk");
 const norm_src = (t) => old_stand(old_junk(old_focus(old_sales(old_potions(join_cfg(t)))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
@@ -3610,12 +3610,18 @@ T("SC1 scheduler: the task order is the one agreed with Sean (guards against an 
   const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standhand,standsale"; // standtest and standhand are unshifted to the front at run time (see ST_FIRST); Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
   return [[got === want, "order is " + got]];
 });
-T("VENOM1 venomband focus as shipped: hunts, snowman, frog and vampire goals off; osnake, plantoid and poisio goals on; base farm poisio only", async (w) => {
+T("VENOM1 venomband focus as shipped: hunts, snowman, frog and vampire goals off; osnake, plantoid and poisio goals on; base farm poisio, fireroamer, booboo", async (w) => {
   const raw = join_cfg(_read0("AutoRanger v4.js"));
   return [[/HUNT_ENABLED: false,/.test(raw), "monster hunts off"], [/\{ type: "snowman", lose_ms: 30000, enabled: false \}/.test(raw), "snowman off"],
     [/\{ type: "mvampire"[^}]*enabled: false \}/.test(raw) && /\{ type: "frog"[^}]*enabled: false \}/.test(raw), "vampire and frog goals off"],
     [/\{ type: "osnake", session_min: 30, want: \["snakefang"\] \}/.test(raw) && /\{ type: "plantoid", session_min: 30, want: \["verdantcore"\] \}/.test(raw) && /\{ type: "poisio", session_min: 30, want: \["poison"\] \}/.test(raw), "three material goals"],
-    [/FARM_ROTATION: \["poisio"\],/.test(raw) && /GOAL_MAX_DIFFICULTY: 2,/.test(raw), "base farm poisio, goal difficulty 2"]];
+    [/FARM_ROTATION: \["poisio", "fireroamer", "booboo"\],/.test(raw) && /GOAL_MAX_DIFFICULTY: 2,/.test(raw), "base farm poisio, fire spirits, boo boos; goal difficulty 2"]];
+});
+
+T("CRIT1 crit gear (t3bow, bfangamulet, bfang, fury) is never sold, vendored or listed", async (w) => {
+  const raw = join_cfg(_read0("AutoMerchant v4.js"));
+  const ns = (raw.match(/NEVER_SELL: \[[^\]]*\]/) || [""])[0], sn = (raw.match(/STAND_NEVER: \[[^\]]*\]/) || [""])[0];
+  return ["t3bow", "bfangamulet", "bfang", "fury"].map((n) => [ns.indexOf('"' + n + '"') !== -1, n + " in NEVER_SELL"]).concat(["t3bow", "bfangamulet", "bfang", "fury"].map((n) => [sn.indexOf('"' + n + '"') !== -1, n + " in STAND_NEVER"]));
 });
 const stand_new = async (fn) => { global.STAND_NEW_ON = true; try { return await sales_run(fn); } finally { global.STAND_NEW_ON = false; } };
 const STM_OVR = MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"]]);
@@ -4777,3 +4783,4 @@ T("CR4 cruise: the lead Ranger is capped to the Priest's speed when calm and lif
   console.log(bad ? bad + " scenario(s) failed" : "all scenarios passed");
   process.exit(bad ? 1 : 0);
 })();
+

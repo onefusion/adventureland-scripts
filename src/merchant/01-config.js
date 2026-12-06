@@ -86,7 +86,7 @@
     STAND_SPARES: ["mshield", "horsecape", "xboots", "harmor", "hpants", "hboots", "hgloves"],
     STAND_BULK_MULT: 25, // bulk consumables; never one that is a crafting ingredient or an exchange item
     STAND_BULK: ["hotchocolate", "eggnog"],
-    STAND_NEVER: ["exoarm", "northstar", "xpants", "fury", "santasbelt", "mcape", "bottleofxp"], // valuable or still useful: never listed (nor scrolls, offerings, exchange items, NEVER_SELL)
+    STAND_NEVER: ["exoarm", "northstar", "xpants", "fury", "santasbelt", "mcape", "bottleofxp", "t3bow", "bfangamulet", "bfang"], // valuable or still useful: never listed (nor scrolls, offerings, exchange items, NEVER_SELL)
     STAND_LISTINGS: [
       // tier-0 is stand-only stock now (the Ranger uses tier-1), so no delivery reserve
       { name: "hpot0", slot: 1, qty: 50, price: 25, reserve: 0 },
@@ -139,7 +139,11 @@
       "cscale",
       "bfur",
       "orbg",
-    ], // v5 (Sean 2026-11-18): + the Orb of Beginnings ingredients (Armadillo Scale, Porcupine Leather, Croc Scale, Bee Fur) and the orb itself; // never sold, junked or dropped by any sale path: the offerings (Primling, Primordial Essence, Primordial X) that raise compound / upgrade odds
+      "t3bow",
+      "bfangamulet",
+      "bfang",
+      "fury",
+    ], // Sean 2026-12-06: + crit gear (Artisan's Bow, Ghastly Bat Fang, Bat Fang, Band of Fury): never sold or vendored, only banked; v5 (Sean 2026-11-18): + the Orb of Beginnings ingredients (Armadillo Scale, Porcupine Leather, Croc Scale, Bee Fur) and the orb itself; // never sold, junked or dropped by any sale path: the offerings (Primling, Primordial Essence, Primordial X) that raise compound / upgrade odds
     COMPOUND_FOCUS: C.COMPOUND_FOCUS,
     WARRIOR_COMPOUND: C.WARRIOR_COMPOUND,
     RANGER_COMPOUND: C.RANGER_COMPOUND,
