@@ -49,10 +49,11 @@
       sums[g].items += r.q;
       sums[g].value += total;
     }
+    const bank_seen = Object.keys(character.bank || {}).some((p) => /^items\d+$/.test(p));
     out.sort((a, b) => b.total - a.total);
     const lines = out.slice(0, 80).map((o) => o.r.name + (o.r.stack ? "" : " +" + o.r.level) + " x" + o.r.q + " (bag " + o.r.bag + ", bank " + o.r.bank + ") value " + Math.round(o.v) + " each, " + Math.round(o.total) + " total, vendor ~" + Math.round(o.total * sell) + " -> " + o.fate);
     const head = Object.keys(sums).map((g) => g + ": " + sums[g].items + " item(s), value " + Math.round(sums[g].value));
-    const block = "Junk math " + (() => { try { return new Date().toLocaleString(); } catch (e) { return ""; } })() + " (" + out.length + " kinds, top " + lines.length + " by value; value = the game's, vendor = value x " + sell + ")\n" + "SUMMARY " + head.join(" | ") + "\n" + lines.join("\n");
+    const block = "Junk math " + (() => { try { return new Date().toLocaleString(); } catch (e) { return ""; } })() + " (" + out.length + " kinds, top " + lines.length + " by value; value = the game's, vendor = value x " + sell + ")\n" + (bank_seen ? "" : "NOTE: no bank data yet (he has not visited the bank since he started) - this is the bag only; run it again after the next bank visit\n") + "SUMMARY " + head.join(" | ") + "\n" + lines.join("\n");
     try {
       set("junk_math_log", block);
       console.log(block);
