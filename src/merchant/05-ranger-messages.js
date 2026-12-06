@@ -21,6 +21,11 @@
           S.lead = { name: m.name, epoch: ep, at: Date.now() };
           return;
         }
+        case "stand_hand_pos":
+        case "stand_hand_result":
+          S.stand_hand_msg = S.stand_hand_msg || {};
+          S.stand_hand_msg[d.type] = Object.assign({ from: m.name, at: now() }, d);
+          return;
         case "job_cancel":
           return void on_cancel(m.name, d);
         case "job_sent":

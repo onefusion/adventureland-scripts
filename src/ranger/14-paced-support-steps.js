@@ -85,6 +85,7 @@
   // v5: a dangerous roamer (Green Jr.) close to ANY Ranger: run to town (and from another map's town back to the main map)
   step_add({ name: "boar", kind: "gate", due: () => boar_due(), run: () => boar_step() });
   step_add({ name: "retreat", kind: "gate", due: () => !!R.retreat_go, run: () => retreat_step() });
+  step_add({ name: "standhand", kind: "gate", due: () => !!R.stand_hand, run: () => stand_hand_step() }); // Sean 2026-12-06: hold still while the Merchant hands over a stand for the test
   step_add({ name: "danger", kind: "gate", due: () => CFG.HUNT_DANGER_TYPES.length > 0 && now() >= (R.danger_next || 0) && !!danger_seen(), run: () => danger_step() });
   step_add({ name: "destroy", kind: "always", run: async () => {
     // junk set to "destroy" never needs the Merchant or a trip

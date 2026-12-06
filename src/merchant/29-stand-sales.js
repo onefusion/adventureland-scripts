@@ -450,6 +450,82 @@
     );
     return go_home();
   }
+  // ---- hand-off test (Sean 2026-12-06): give the second stand to the Ranger, he opens it and reports what it shows, he gives it back ----
+  // Question: do a stand's listings follow the stand item (so it could be passed on) or belong to the character? Only on request: set("stand_hand","1").
+  function stand_hand_due() {
+    try {
+      if (!String(get("stand_hand") || "")) return false;
+      set("stand_hand", "");
+    } catch (e) {
+      return false;
+    }
+    if (stand_items().length < 2) {
+      say("Stand test: hand-off needs 2 stands in the bag (I have " + stand_items().length + ")", "#CF575F");
+      return false;
+    }
+    S.stand_hand_go = true;
+    return true;
+  }
+  async function stand_hand_run() {
+    S.stand_hand_go = false;
+    const lines = [];
+    const fail = (why) => {
+      say("Stand test: hand-off stopped - " + why, "#CF575F");
+      lines.push("stopped: " + why);
+    };
+    let sent = false;
+    try {
+      const ranger = CFG.RANGER_NAME;
+      await drain_stand("the stand hand-off test");
+      S.stand_hand_msg = {};
+      await call(() => send_cm(ranger, { type: "stand_hand_ask" }));
+      await call(() => wait_for(() => !!(S.stand_hand_msg || {}).stand_hand_pos, 15000));
+      const pos = (S.stand_hand_msg || {}).stand_hand_pos;
+      if (!pos) return fail(ranger + " did not answer");
+      if (!pos.ok) return fail(ranger + " says: " + (pos.why || "no"));
+      lines.push("meeting " + ranger + " on " + pos.map + " at " + Math.round(pos.x) + "," + Math.round(pos.y));
+      const met = await go_to_ranger({ map: pos.map, x: pos.x, y: pos.y, from: ranger }, "stand hand-off test: meeting " + ranger);
+      if (!met) return fail("could not reach " + ranger);
+      const idx = stand_items();
+      const give = idx[idx.length - 1]; // the second (last) stand; the selling stand stays here
+      const own = snap_slots();
+      lines.push("my trade slots before: " + brief_slots(own));
+      const res = await call(() => send_item(ranger, give, 1));
+      await call(() => wait_for(() => stand_items().length < idx.length, 3000));
+      if (res.failed || stand_items().length >= idx.length) return fail("the stand was not handed over (" + (res.reason || "still in my bag") + ")");
+      sent = true;
+      lines.push("stand handed to " + ranger);
+      await call(() => wait_for(() => !!(S.stand_hand_msg || {}).stand_hand_result, 60000));
+      const r = (S.stand_hand_msg || {}).stand_hand_result;
+      await call(() => wait_for(() => stand_items().length >= idx.length, 15000));
+      sent = stand_items().length < idx.length;
+      lines.push("my trade slots while the stand was away: " + brief_slots(snap_slots()));
+      if (!r) lines.push(ranger + " sent no result");
+      else {
+        lines.push(ranger + " opened it: " + (r.ok ? "yes" : "NO (" + r.why + ")") + "; stand=" + JSON.stringify(r.stand));
+        lines.push(ranger + " trade slots before opening: " + r.before + " listing(s); with the stand open: " + r.count + " listing(s): " + (r.names || []).join(","));
+        lines.push(
+          r.ok && r.count === 0
+            ? "READING: the stand shows nothing for " + ranger + " - the listings belong to the character, not the stand item"
+            : r.ok && r.count > 0 && r.count === (r.before || 0)
+            ? "READING: nothing new showed for " + ranger + " (same as before opening) - inconclusive"
+            : r.ok
+            ? "READING: " + ranger + " sees listings - compare them with mine above (same = they follow the stand item)"
+            : "READING: " + ranger + " could not open it - see why above"
+        );
+      }
+      lines.push("stand back in my bag: " + (!sent ? "yes" : "NO - check " + ranger + "'s bag"));
+    } catch (e) {
+      lines.push("error: " + ((e && e.message) || e));
+    }
+    const block = "Stand hand-off test " + new Date().toLocaleString() + "\n" + lines.join("\n");
+    try {
+      set("stand_hand_log", block);
+      console.log(block);
+    } catch (e) {}
+    for (const l of lines) say("Stand test: hand-off: " + l, /NO|stopped|error/.test(l) ? "#CF575F" : "#B0B0B0");
+    return go_home();
+  }
   // Sean: the stand test is important, so it goes FIRST in the scheduler (it is due only once, until the stand count changes)
   SCHED.tasks.unshift(sched_add({
     name: "standtest",
@@ -460,6 +536,15 @@
     next: () => S.standtest_next || 0,
   }));
   SCHED.tasks.pop(); // sched_add also pushed it at the end; the first entry is the one that counts
+  SCHED.tasks.unshift(sched_add({
+    name: "standhand",
+    label: "Stand hand-off test",
+    due: () => stand_hand_due(),
+    run: () => stand_hand_run(),
+    on: () => CFG.STAND_TEST_ENABLED,
+    next: () => 0,
+  }));
+  SCHED.tasks.pop();
   sched_add({
     name: "standsale",
     label: "Stand sales",

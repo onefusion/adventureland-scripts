@@ -3586,7 +3586,7 @@ const TASK_ORDER = () => [...MERCH_SRC.matchAll(/sched_add\(\{\s*name: "(\w+)"/g
 T("SC1 scheduler: the task order is the one agreed with Sean (guards against an accidental reorder)", async (w) => {
   if (!IS_V5) return skip_v4;
   const got = TASK_ORDER().join(",");
-  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standsale"; // standtest is unshifted to the front at run time (see ST_FIRST); Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
+  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standhand,standsale"; // standtest and standhand are unshifted to the front at run time (see ST_FIRST); Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
   return [[got === want, "order is " + got]];
 });
 T("ST_FIRST stand test is first in the live scheduler table", async (w) => [[/SCHED\.tasks\.unshift\(sched_add\(\{\s*name: "standtest"/.test(MERCH_SRC), "standtest unshifted to the front"]]);
@@ -3655,7 +3655,7 @@ const skip_lead = [[true, "skipped: no party lead module in this build (v5)"]];
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");
-  const want = "survive,boar,retreat,danger,destroy,courier,ladder,housekeeping,defend,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
+  const want = "survive,boar,retreat,standhand,danger,destroy,courier,ladder,housekeeping,defend,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
   return [[got === want, "order is " + got]];
 });
 T("RS2 ranger step table: set(\"ranger_status\",\"1\") prints which step used the loop and clears the key", async (w) => {

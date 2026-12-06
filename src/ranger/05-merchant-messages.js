@@ -163,6 +163,10 @@
         return;
       }
       if (m.name !== CFG.MERCHANT_NAME) return; // everything below is Merchant traffic
+      if (d.type === "stand_hand_ask") {
+        stand_hand_ask();
+        return;
+      }
       if (d.type === "scroll_swap") {
         scroll_swap(d);
         return;
