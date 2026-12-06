@@ -75,6 +75,10 @@
     STAND_SALES_FIRST_MS: 180000,
     STAND_TEST_ENABLED: true, // when 2+ stands are in the bag he tests them once (task standtest); storage stands are only used after it passed
     STAND_EXTRA: true, // a second stand in the bag is overflow storage: filled when the first (selling) stand is full, moved back as it sells (Sean 2026-12-05)
+    STAND_MIN_VALUE: 30000000, // Sean 2026-12-06: only a listing worth at least this (price x quantity) goes on the stand; stand-kind items below it are sold to the vendor at once
+    STAND_AGING: true, // Sean 2026-12-06: a listing that has not sold for STAND_AGE_BASE_MS goes to the vendor so it does not clog the stand ...
+    STAND_AGE_BASE_MS: 24 * 3600000, // ... 24 h below 100M, 48 h up to 200M, 72 h up to 300M and so on (one more base period per STAND_AGE_STEP_VALUE of listing value; a stack that sells in part starts again)
+    STAND_AGE_STEP_VALUE: 100000000,
     STAND_SALES_KEEP_SLOTS: 1, // stand slots left free for a manual set("sell_item", ...)
     STAND_PARTY_CLASSES: ["ranger", "warrior", "priest"],
     STAND_UNUSABLE_MULT: 2, // gear nobody in the party can use (class / weapon type)

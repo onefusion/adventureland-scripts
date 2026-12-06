@@ -49,10 +49,11 @@ const join_cfg = (text) => {
 // put back here; the PX scenarios set global.SUPER_ON to run with the shipped ones.
 const old_potions = (t) => global.SUPER_ON ? t : t.replace(/HP_POTION: "hpotx",/g, 'HP_POTION: "hpot1",').replace(/MP_POTION: "mpotx",/g, 'MP_POTION: "mpot1",').replace('SELF_HEAL_POTION: "hpotx",', 'SELF_HEAL_POTION: "hpot0",').replace("STOCK_TARGET: 1000, // carry", "STOCK_TARGET: 1000, // (old) carry").replace("STOCK_LOW: 700,", "STOCK_LOW: 500,").replace("BOSS_STOCK_TARGET: 1000,", "BOSS_STOCK_TARGET: 2400,").replace("BOSS_STOCK_LOW: 700,", "BOSS_STOCK_LOW: 1800,").replace(/\bPOTION_TARGET: 300,/, "POTION_TARGET: 250,").replace("BOSS_POTION_TARGET: 330,", "BOSS_POTION_TARGET: 600,").replace("HP_USE_PCT: 0.6,", "HP_USE_PCT: 0.8,").replace("MP_USE_PCT: 0.45,", "MP_USE_PCT: 0.6,").replace("DRINK_HP_PCT: 0.55,", "DRINK_HP_PCT: 0.45,").replace("DRINK_MP_PCT: 0.5,", "DRINK_MP_PCT: 0.7,").replace("DARK_BLESSING_MIN_MP_PCT: 0.5,", "DARK_BLESSING_MIN_MP_PCT: 0.7,").replace(/(price: 150), reserve: 0 \}/g, "$1 }");
 const old_sales = (t) => (global.SALES_ON ? t : t.replace(/STAND_SALES_ENABLED: true/, "STAND_SALES_ENABLED: false"));
+const old_stand = (t) => (global.STAND_NEW_ON ? t : t.replace(/STAND_MIN_VALUE: 30000000,/, "STAND_MIN_VALUE: 0,").replace(/STAND_AGING: true,/, "STAND_AGING: false,"));
 // Sean 2026-12-06: the party now farms only the Venom Band materials (hunts, snowman, frog and vampire goals off, three new goals). The older scenarios run with the config as it was; VENOM1 checks the shipped values (global.VENOM_ON).
 const old_focus = (t) => global.VENOM_ON ? t : t.replace(/HUNT_ENABLED: false, \/\/ Sean 2026-12-06[^\n]*/, "HUNT_ENABLED: true,").replace(/GOAL_MAX_DIFFICULTY: 2, \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, "GOAL_MAX_DIFFICULTY: 1,").replace(/FARM_ROTATION: \["poisio"\], \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, 'FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],').replace('{ type: "snowman", lose_ms: 30000, enabled: false }', '{ type: "snowman", lose_ms: 30000 }').replace(/(\{ type: "(?:mvampire|frog)", [^}]*?), enabled: false \}/g, "$1 }").replace(/\s*\{ type: "(?:osnake|plantoid|poisio)", session_min: 30, want: \[[^\]]*\] \},/g, "");
 const old_junk = (t) => global.JUNK_ANY_ON ? t : t.replace(/const junk_max_level = 99; \/\/ Sean 2026-12-06[^\n]*/, "const junk_max_level = 0; // nothing upgraded above this level is junk");
-const norm_src = (t) => old_junk(old_focus(old_sales(old_potions(join_cfg(t))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+const norm_src = (t) => old_stand(old_junk(old_focus(old_sales(old_potions(join_cfg(t)))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
@@ -203,7 +204,7 @@ function make_char(world, name, o, script, overrides) {
   sb.sell = (i, q) => { const it = take_item(ch, i, q); if (it) ch.gold += Math.floor(world.G.items[it.name].g * 0.4 * it.q); return Promise.resolve({}); };
   sb.destroy = (i) => { ch.items[i] = null; return Promise.resolve({}); };
   sb.equip = (i, slot) => { const it = ch.items[i]; if (!it) return Promise.resolve({}); if (slot) { const old = ch.slots[slot]; ch.slots[slot] = { name: it.name, level: it.level || 0, stat_type: it.stat_type }; ch.items[i] = old && old.name ? { name: old.name, level: old.level || 0 } : null; } else take_item(ch, i, 1); return Promise.resolve({}); };
-  sb.unequip = (slot) => { const it = ch.slots[slot]; if (it) { const f = ch.items.findIndex((x) => !x); if (f >= 0) ch.items[f] = { name: it.name, level: it.level || 0 }; } delete ch.slots[slot]; ch.unequipped = (ch.unequipped || []).concat(slot); return Promise.resolve({}); };
+  sb.unequip = (slot) => { const it = ch.slots[slot]; if (it) { const def = world.G.items[it.name]; const ex = def && def.s ? ch.items.findIndex((x) => x && x.name === it.name) : -1; if (ex >= 0) ch.items[ex].q = (ch.items[ex].q || 1) + (it.q || 1); else { const f = ch.items.findIndex((x) => !x); if (f >= 0) ch.items[f] = it.q > 1 || (def && def.s) ? { name: it.name, level: it.level || 0, q: it.q || 1 } : { name: it.name, level: it.level || 0 }; } } delete ch.slots[slot]; ch.unequipped = (ch.unequipped || []).concat(slot); return Promise.resolve({}); };
   sb.is_on_cooldown = () => false; sb.use_skill = () => Promise.resolve({}); sb.attack = () => Promise.resolve({});
   sb.loot = () => {}; sb.get_target = () => null; sb.change_target = () => {}; sb.is_in_range = () => ch.in_range !== false; sb.reduce_cooldown = () => {};
   sb.respawn = () => Promise.resolve({}); sb.cruise = (v) => { (ch.cruise = ch.cruise || []).push(v); return Promise.resolve({}); };
@@ -211,9 +212,9 @@ function make_char(world, name, o, script, overrides) {
   const NPC = { monsterhunter: { map: "main", x: 126, y: -413 }, fancypots: { map: "main", x: -60, y: -100 }, basics: { map: "main", x: -89, y: -165 }, scrolls: { map: "main", x: -150, y: -60 }, newupgrade: { map: "main", x: -140, y: -90 }, monsterhunter: { map: "main", x: 126, y: -413 }, ornaments: { map: "winterland", x: -137, y: -193 }, mistletoe: { map: "winter_inn", x: 94, y: -181 }, santa: { map: "winterland", x: 1242, y: -1631 }, craftsman: { map: "main", x: 92, y: 670 }, mcollector: { map: "main", x: 81, y: -283 }, lotterylady: { map: "main", x: -341, y: 168 }, lostandfound: { map: "woffice", x: -24, y: -178 }, exchange: { map: "main", x: -300, y: -250 } };
   sb.find_npc = (n) => NPC[n] || null;
   sb.open_stand = () => { ch.stand = true; return Promise.resolve({}); }; sb.close_stand = () => { ch.stand = false; return Promise.resolve({}); };
-  sb.trade = (i, slot, price, q) => { const it = take_item(ch, i, q); ch.slots["trade" + slot] = { name: it.name, q: it.q }; return Promise.resolve({}); };
+  sb.trade = (i, slot, price, q) => { const it = take_item(ch, i, q); ch.slots["trade" + slot] = { name: it.name, q: it.q, price }; return Promise.resolve({}); };
   sb.bank_store = (i) => { if (world.bank_full) return Promise.reject({ reason: "bank full" }); const it = ch.items[i]; ch.items[i] = null; const arr = world.bank.items0; const f = arr.findIndex((x) => !x); if (f >= 0) arr[f] = it; else arr.push(it); return Promise.resolve({}); };
-  sb.bank_retrieve = (pack, i) => { const it = world.bank[pack][i]; world.bank[pack][i] = null; const j = ch.items.findIndex((x) => !x); ch.items[j] = it; return Promise.resolve({}); };
+  sb.bank_retrieve = (pack, i) => { const it = world.bank[pack][i]; world.bank[pack][i] = null; const def = world.G.items[it.name]; const ex = global.STAND_NEW_ON && def && def.s ? ch.items.findIndex((x) => x && x.name === it.name) : -1; if (ex >= 0) ch.items[ex].q = (ch.items[ex].q || 1) + (it.q || 1); else { const j = ch.items.findIndex((x) => !x); ch.items[j] = it; } return Promise.resolve({}); };
   sb.bank_withdraw = (a) => { world.bank.gold -= a; ch.gold += a; return Promise.resolve({}); };
   sb.bank_deposit = (a) => { world.bank.gold += a; ch.gold -= a; return Promise.resolve({}); };
   sb.compound = (a, b, c, si, off, only) => {
@@ -3616,6 +3617,41 @@ T("VENOM1 venomband focus as shipped: hunts, snowman, frog and vampire goals off
     [/\{ type: "osnake", session_min: 30, want: \["snakefang"\] \}/.test(raw) && /\{ type: "plantoid", session_min: 30, want: \["verdantcore"\] \}/.test(raw) && /\{ type: "poisio", session_min: 30, want: \["poison"\] \}/.test(raw), "three material goals"],
     [/FARM_ROTATION: \["poisio"\],/.test(raw) && /GOAL_MAX_DIFFICULTY: 2,/.test(raw), "base farm poisio, goal difficulty 2"]];
 });
+const stand_new = async (fn) => { global.STAND_NEW_ON = true; try { return await sales_run(fn); } finally { global.STAND_NEW_ON = false; } };
+const STM_OVR = MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"]]);
+T("STM1 stand sales: below 30M (price x quantity) the stand-kind items go to the vendor, a stack worth more is listed whole", (w) => stand_new(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STM_OVR);
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  sales_party(w);
+  await w.clock.run(400);
+  const names = listed(m).map((x) => x.name).sort().join(",");
+  const left = [].concat(...Object.values(w.bank).filter(Array.isArray), m.items).filter((x) => x && (x.name === "hdagger" || (x.name === "mshield" && x.level === 2)));
+  return [[names === "hotchocolate", "listed: " + names], [left.length === 0, "the dagger and the +2 shield (under 30M) were sold: " + left.length + " left"], [logged(w, "Goodies", /below 30000000 sold to the vendor/), "vendor sale logged"]];
+}));
+T("STM2 stand sales: a listing that is up for longer than its age limit goes to the vendor", (w) => stand_new(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STM_OVR);
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  m.slots.trade6 = { name: "hdagger", level: 0, q: 1, price: 5000000, rid: "r1" };
+  m.slots.trade7 = { name: "mshield", level: 1, q: 1, price: 60000000, rid: "r2" };
+  w.store["Goodies:stand_since"] = JSON.stringify({ "hdagger:0:r1": { t: -1e13, q: 1 }, "mshield:1:r2": { t: 0, q: 1 } });
+  sales_party(w);
+  await w.clock.run(400);
+  const left = [].concat(m.items).filter((x) => x && x.name === "hdagger").length;
+  return [[!m.slots.trade6, "the old 5M listing was taken down"], [left === 0, "and sold to the vendor: " + left + " in the bag"], [logged(w, "Goodies", /hdagger \+0 did not sell in/), "logged"]];
+}));
+T("STM3 stand sales: two listings of one stackable come back as ONE whole stack", (w) => stand_new(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STM_OVR.concat([[/STAND_MIN_VALUE: 30000000,/, "STAND_MIN_VALUE: 1000000,"]]));
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  m.slots.trade6 = { name: "hotchocolate", q: 7, price: 150000, rid: "r1" };
+  m.slots.trade7 = { name: "hotchocolate", q: 4, price: 150000, rid: "r2" };
+  sales_party(w);
+  await w.clock.run(400);
+  const hc = listed(m).filter((x) => x.name === "hotchocolate");
+  return [[hc.length === 1, "one listing: " + hc.length], [hc.reduce((a, x) => a + (x.q || 1), 0) === 11 + 765, "whole stack: " + hc.map((x) => x.q).join(",")]];
+}));
 T("ST_FIRST stand test is first in the live scheduler table", async (w) => [[/SCHED\.tasks\.unshift\(sched_add\(\{\s*name: "standtest"/.test(MERCH_SRC), "standtest unshifted to the front"]]);
 T("SC2 scheduler: set(\"sched_status\",\"1\") prints every task's timer and clears the key", async (w) => {
   if (!IS_V5) return skip_v4;

@@ -99,6 +99,22 @@
       const price = stand_price(kind, f.it);
       if (price > 0) out.push(Object.assign({ kind, price, name: f.it.name, level: f.it.level || 0, q: f.it.q || 1, stack: !!G.items[f.it.name].s }, f));
     }
+    // worth listing? a stack counts as a whole (everything of it in the bag, the bank and already on the stand); below STAND_MIN_VALUE it goes to the vendor
+    const totals = {};
+    const own = views[0] ? views[0].listed : [];
+    for (const c of out) {
+      if (c.stand !== undefined) continue;
+      if (c.stack) totals[c.name] = (totals[c.name] || 0) + c.price * c.q;
+    }
+    for (const c of out) {
+      if (c.stand !== undefined) {
+        c.low = false;
+        continue;
+      }
+      let tot = c.stack ? totals[c.name] : c.price;
+      if (c.stack) for (const x of own) if (x.it.name === c.name) tot += (Number(x.it.price) || c.price) * (x.it.q || 1);
+      c.low = tot < CFG.STAND_MIN_VALUE;
+    }
     return out.sort((a, b) => b.price * b.q - a.price * a.q);
   }
   const stand_label = (c) => (c.stack ? c.name : c.name + " +" + c.level);
@@ -173,13 +189,109 @@
     const r = await call(() => wait_for(() => !(character.slots["trade" + slot] && character.slots["trade" + slot].name), 3000));
     return !r.failed;
   }
+  // stand-kind items worth less than STAND_MIN_VALUE: out of the bank if needed, then sold to the vendor
+  async function stand_vendor(low) {
+    let n = 0;
+    const gold0 = character.gold;
+    for (const c of low) {
+      if (has_jobs()) break;
+      if (c.pack !== undefined) {
+        if (free_slots() < 4) continue;
+        const x = character.bank[c.pack] && character.bank[c.pack][c.i];
+        if (!x || x.name !== c.name) continue;
+        const before = quantity(c.name);
+        const res = await call(() => bank_retrieve(c.pack, c.i));
+        const ok = await call(() => wait_for(() => quantity(c.name) > before, 4000));
+        if (res.failed || ok.failed) continue;
+      }
+      for (const i of bag_list((x) => x.name === c.name && (c.stack || (x.level || 0) === c.level) && stand_kind(x) === c.kind)) {
+        const it = character.items[i];
+        if (!it) continue;
+        const res = await call(() => sell(i, it.q || 1));
+        const gone = await call(() => wait_for(() => !character.items[i] || character.items[i].name !== c.name, 2500));
+        if (!res.failed && !gone.failed) n++;
+        await wait(150);
+      }
+    }
+    if (n) say("Stand sales: " + n + " item(s) below " + CFG.STAND_MIN_VALUE + " sold to the vendor (+" + Math.max(0, character.gold - gold0) + "g)", "#58CF40");
+    return n;
+  }
+  // how long a listing may stay up: STAND_AGE_BASE_MS per STAND_AGE_STEP_VALUE of listing value (at least one)
+  const stand_max_age = (total) => Math.max(1, Math.ceil(total / CFG.STAND_AGE_STEP_VALUE)) * CFG.STAND_AGE_BASE_MS;
+  // listings that have been up too long go to the vendor; several listings of one stackable are taken down so they come back as ONE stack
+  async function stand_aging() {
+    if (!CFG.STAND_AGING) return 0;
+    let book = {};
+    try {
+      book = JSON.parse(get("stand_since") || "{}") || {};
+    } catch (e) {}
+    if (!character.stand) {
+      const r = await travel(CFG.STAND_SPOT, 0, "stand sales: checking how long the listings have been up");
+      if (r.failed) return 0;
+      await call(() => open_selling_stand());
+      await call(() => wait_for(() => !!character.stand, 3000));
+      await settle_slots();
+    }
+    const listed = stand_listed().filter((x) => x.n >= CFG.SALE_FIRST_SLOT);
+    const next = {};
+    const old = [];
+    const by_name = {};
+    for (const x of listed) {
+      const it = x.it;
+      const d = G.items[it.name];
+      const stack = !!(d && d.s);
+      const key = stack ? it.name : it.name + ":" + (it.level || 0) + ":" + (it.rid || x.n);
+      const q = it.q || 1;
+      const prev = book[key];
+      const rec = { t: prev ? prev.t : now(), q };
+      if (prev && stack && q < prev.q) rec.t = now(); // part of it sold: the clock starts again
+      if (next[key]) rec.t = Math.min(rec.t, next[key].t);
+      next[key] = rec;
+      if (stack) (by_name[it.name] = by_name[it.name] || []).push(x);
+      const total = (Number(it.price) || 0) * (stack ? q : 1);
+      if (now() - rec.t > stand_max_age(total)) old.push({ x, key, stack });
+    }
+    let sold = 0;
+    const gold0 = character.gold;
+    for (const o of old) {
+      if (has_jobs()) break;
+      const it = o.x.it;
+      if (!(await take_off(o.x.n))) continue;
+      const hours = Math.round(((now() - next[o.key].t) / 3600000) * 10) / 10;
+      for (const i of bag_list((b) => b.name === it.name && (o.stack || (b.level || 0) === (it.level || 0)))) {
+        const bi = character.items[i];
+        if (!bi) continue;
+        const res = await call(() => sell(i, bi.q || 1));
+        const gone = await call(() => wait_for(() => !character.items[i] || character.items[i].name !== it.name, 2500));
+        if (!res.failed && !gone.failed) sold++;
+        await wait(150);
+      }
+      delete next[o.key];
+      say("Stand sales: " + (o.stack ? it.name + " (stack)" : it.name + " +" + (it.level || 0)) + " did not sell in " + hours + " h - sold to the vendor", "#E0A040");
+    }
+    for (const name in by_name) {
+      const rest = by_name[name].filter((x) => !old.some((o) => o.x === x));
+      if (rest.length < 2 || has_jobs()) continue;
+      for (const x of rest) await take_off(x.n); // back in the bag as one stack; the listing step below puts the whole stack up again
+      say("Stand sales: " + rest.length + " listings of " + name + " taken down to be listed again as one stack", "#51D2E1");
+    }
+    try {
+      set("stand_since", JSON.stringify(next));
+    } catch (e) {}
+    if (sold) say("Stand sales: " + sold + " unsold listing(s) sold to the vendor (+" + Math.max(0, character.gold - gold0) + "g)", "#E0A040");
+    return sold;
+  }
   async function stand_sales_round() {
     S.standsale_force = false;
     S.standsale_next = now() + CFG.STAND_SALES_EVERY_MS;
     await drain_stand("a stand sales round");
+    await stand_aging();
     const views = await look_at_stands();
     if (!views || !(await open_bank_for_compound())) return go_home();
-    const all = stand_candidates(views);
+    const cands = stand_candidates(views);
+    const all = cands.filter((c) => !c.low);
+    const low = cands.filter((c) => c.low && c.stand === undefined);
+    if (low.length) await stand_vendor(low);
     const free = views.map((v) => v.free.length);
     const picks = []; // one entry per listing to make: p.to = which view (0 = selling stand)
     const stacks = {};
