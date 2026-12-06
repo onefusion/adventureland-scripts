@@ -661,7 +661,7 @@
   function tether() {
     if (is_moving(character) || smart.moving || now() < R.tether_next) return; // smart.moving is true while a path is still being searched
     // hurt and out of potions: stay put in town instead of walking back into the bees
-    if (character.hp / character.max_hp < 0.5 && quantity(CFG.HP_POTION) === 0)
+    if (character.hp / character.max_hp < 0.5 && !AL.pots.usable(quantity, CFG.HP_POTION, "hp"))
       return;
     const an = anchor();
     const far =

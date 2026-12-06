@@ -350,7 +350,7 @@
       return true;
     };
     const pred0 = pred;
-    pred = (x) => !!pred0(x) && !waiting(x);
+    pred = (x) => !!pred0(x) && !/^stand\d/.test(x.name) && !waiting(x); // a stand never goes into the bank (a second one holds listings)
     const taken = {}; // v5: bank slots used by this call (the game's bank copy may lag behind)
     for (const i of bag_list(pred)) {
       const it = character.items[i];

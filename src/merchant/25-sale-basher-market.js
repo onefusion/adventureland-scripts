@@ -37,7 +37,7 @@
       !x.l &&
       !(x.q > 1);
     const slots = character.slots || {};
-    for (let n = 1; n <= 16; n++)
+    for (let n = 1; n <= trade_slot_count(); n++)
       if (fits(slots["trade" + n])) {
         say("Private sale: " + label + " is already listed on trade" + n);
         return;
@@ -129,12 +129,12 @@
       return;
     }
     if (!character.stand) {
-      await call(() => open_stand());
+      await call(() => open_selling_stand());
       await wait(500);
     }
     let slot = 0;
     const cs = character.slots || {};
-    for (let n = CFG.SALE_FIRST_SLOT; n <= 16 && !slot; n++)
+    for (let n = CFG.SALE_FIRST_SLOT; n <= trade_slot_count() && !slot; n++)
       if (!(cs["trade" + n] && cs["trade" + n].name)) slot = n;
     if (!slot) {
       say(

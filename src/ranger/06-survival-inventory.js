@@ -41,14 +41,13 @@
     }
     if (!is_on_cooldown("use_hp")) {
       // drink the configured potion by name; use_skill("use_hp") would pick one for us
-      if (hp_pct <= CFG.HP_USE_PCT && quantity(CFG.HP_POTION) > 0)
-        call(() => equip(locate_item(CFG.HP_POTION)));
-      else if (mp_pct <= CFG.MP_USE_PCT && quantity(CFG.MP_POTION) > 0)
-        call(() => equip(locate_item(CFG.MP_POTION)));
+      const hp_pot = hp_pct <= CFG.HP_USE_PCT ? AL.pots.usable(quantity, CFG.HP_POTION, "hp") : null;
+      const pot = hp_pot || (mp_pct <= CFG.MP_USE_PCT ? AL.pots.usable(quantity, CFG.MP_POTION, "mp") : null);
+      if (pot) call(() => equip(locate_item(pot)));
     }
     if (
       hp_pct <= CFG.FLEE_HP_PCT &&
-      quantity(CFG.HP_POTION) === 0 &&
+      !AL.pots.usable(quantity, CFG.HP_POTION, "hp") &&
       now() - R.fled_at > 20000
     ) {
       R.fled_at = now();

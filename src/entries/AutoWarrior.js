@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
     game_log("[Warrior] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Warrior"), slot: AL.config.for_script("Warrior").SELF_CODE_SLOT, restart: AutoWarriorV5 }), 60000);
     return;
@@ -123,9 +123,9 @@ try {
     ATTACK_LEADER_TARGET: true, // attack what the leader attacks (walks up to it: melee)
     CLOSE_IN_PX_EXTRA: 10,
     // --- self care ---
-    HP_POTION: "hpot1",
-    MP_POTION: "mpot1",
-    DRINK_HP_PCT: 0.45,
+    HP_POTION: "hpotx", // Super HP Potion (Sean 2026-12-05); old potions are drunk when it runs out
+    MP_POTION: "mpotx", // Super MP Potion
+    DRINK_HP_PCT: 0.55, // a Super potion gives 10000: at 55% of his HP nearly none of it is wasted
     DRINK_MP_PCT: 0.6, // v5 (Sean 2026-11-17): drink an MP potion below this share of max MP (taunts, Agitate, Hard Shell and War Cry need it; an empty tank cannot do anything)
     LOW_POTION_WARN: 20, // log a warning (every 10 min) at/below this many of either potion. She does NOT restock herself: hand her potions
     RESPAWN_DELAY_MS: 3000,

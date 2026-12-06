@@ -75,8 +75,8 @@
     TARGET_TYPES: ["bee"], // [] = any easy monster; otherwise only these types
     LEASH_RADIUS: 400, // ignore ordinary targets farther than this from FARM_SPOT (0 = no limit)
 
-    HP_POTION: "hpot1", // tier-1 (400 HP / 500 MP) - Poisios hit hard
-    MP_POTION: "mpot1",
+    HP_POTION: "hpotx", // Super HP Potion (10000, Sean 2026-12-05); old potions are drunk when it runs out
+    MP_POTION: "mpotx", // Super MP Potion (10000)
     POTION_REQUEST_AT: 80, // ask the Merchant when either potion is at/below this
     POTION_CRITICAL: 8, // at/below this, stop waiting and go to the NPC
     // --- Courier trip (party mode): ONE follower fetches potions for the whole party and takes the junk of all three to town ---
@@ -85,7 +85,7 @@
 
     COURIER_QUIET_AT: 120, // v5: while NO boss event, hunt or farm goal is running, a trip starts already at this many potions (and no new farm goal starts below it), so the restock happens between events, not in the middle of one
     COURIER_POTION_AT: 40, // any Ranger at/below this of either potion starts a trip
-    BOSS_POTION_TARGET: 1000, // during a boss event each trip fills everyone up to this many of each potion (Merchant stock is raised to match)
+    BOSS_POTION_TARGET: 330, // during a boss event each trip fills everyone up to this many of each potion (Merchant stock is raised to match)
     BOSS_COURIER_POTION_AT: 80, // v5: while a boss event runs the trip starts this early (a long fight burns potions; the courier is back within a minute because the post is in town)
     BOSS_TOPOFF_BELOW: 200, // v5: once per boss event, right after it starts: anyone below this many of either potion starts a top-off trip (the party waits at the post for the boss anyway)
     COURIER_STOPGAP: 10, // the courier hands this many of a low potion to a Ranger before leaving...
@@ -98,15 +98,15 @@
     COURIER_COLLECT_WAIT_MS: 20000,
     COURIER_DELIVER_WAIT_MS: 150000, // after the town trip: how long the courier looks for the others before giving up
     EMERGENCY_POTIONS: 8, // party mode: a Ranger this low (and no courier coming) runs his own ladder as before
-    POTION_TARGET: 600, // how many of each to hold after a restock (Sean 2026-12-05: was 250; multishot all the time burns MP potions fast)
+    POTION_TARGET: 300, // how many of each Super potion to hold after a restock (3 characters x 300 fits in the Merchant's 1000)
 
     GOLD_KEEP: 5000, // keep this much; the rest is swept to the Merchant
     SWEEP_MIN: 2000, // don't bother sweeping less than this
     PAY_RANGE: 150, // must be this close to the Merchant to send gold
 
     // Survival
-    HP_USE_PCT: 0.8,
-    MP_USE_PCT: 0.6,
+    HP_USE_PCT: 0.6, // 2026-12-05: was 0.8; a Super potion refills everything and costs 10000g
+    MP_USE_PCT: 0.45, // just above MULTISHOT_MIN_MP_PCT
     FLEE_HP_PCT: 0.45,
     RESPAWN_DELAY_MS: 3000,
 

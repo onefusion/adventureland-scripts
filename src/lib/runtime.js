@@ -357,9 +357,9 @@ AL.runtime = (function () {
       const hp = R.hp_pct(character);
       const mp = character.max_mp ? character.mp / character.max_mp : 1;
       let name = null;
-      // v5: with no tier-1 potions left the basic ones (hpot0 / mpot0) are used until the courier restocks
-      if (hp < CFG.DRINK_HP_PCT && (quantity(CFG.HP_POTION) > 0 || quantity("hpot0") > 0)) name = quantity(CFG.HP_POTION) > 0 ? CFG.HP_POTION : "hpot0";
-      else if (mp < CFG.DRINK_MP_PCT && (quantity(CFG.MP_POTION) > 0 || quantity("mpot0") > 0)) name = quantity(CFG.MP_POTION) > 0 ? CFG.MP_POTION : "mpot0";
+      // the Super potion first, older ones left in the bag when it is out (AL.pots)
+      if (hp < CFG.DRINK_HP_PCT) name = AL.pots.usable(quantity, CFG.HP_POTION, "hp");
+      if (!name && mp < CFG.DRINK_MP_PCT) name = AL.pots.usable(quantity, CFG.MP_POTION, "mp");
       if (!name) return;
       S.drink_at = now();
       await call(() => equip(locate_item(name)));

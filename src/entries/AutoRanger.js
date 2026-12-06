@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
     game_log("[Ranger] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Ranger"), slot: AL.config.for_script("Ranger").SELF_CODE_SLOT, restart: AutoRangerV5 }), 60000);
     return;

@@ -45,7 +45,11 @@ const join_cfg = (text) => {
   flush();
   return lines.slice(0, st + 1).concat(out, lines.slice(en)).join("\n");
 };
-const norm_src = (t) => join_cfg(t).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace(/\bPOTION_TARGET: 600,/, "POTION_TARGET: 250,").replace("BOSS_POTION_TARGET: 1000,", "BOSS_POTION_TARGET: 600,").replace("STOCK_TARGET: 3000,", "STOCK_TARGET: 1000,").replace("STOCK_LOW: 1500,", "STOCK_LOW: 500,").replace("BOSS_STOCK_TARGET: 4000,", "BOSS_STOCK_TARGET: 2400,").replace("BOSS_STOCK_LOW: 2500,", "BOSS_STOCK_LOW: 1800,").replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+// 2026-12-05: the shipped scripts use the Super potions (hpotx / mpotx). The older scenarios were written around hpot1 / mpot1 and the earlier amounts, so those settings are
+// put back here; the PX scenarios set global.SUPER_ON to run with the shipped ones.
+const old_potions = (t) => global.SUPER_ON ? t : t.replace(/HP_POTION: "hpotx",/g, 'HP_POTION: "hpot1",').replace(/MP_POTION: "mpotx",/g, 'MP_POTION: "mpot1",').replace('SELF_HEAL_POTION: "hpotx",', 'SELF_HEAL_POTION: "hpot0",').replace("STOCK_TARGET: 1000, // carry", "STOCK_TARGET: 1000, // (old) carry").replace("STOCK_LOW: 700,", "STOCK_LOW: 500,").replace("BOSS_STOCK_TARGET: 1000,", "BOSS_STOCK_TARGET: 2400,").replace("BOSS_STOCK_LOW: 700,", "BOSS_STOCK_LOW: 1800,").replace(/\bPOTION_TARGET: 300,/, "POTION_TARGET: 250,").replace("BOSS_POTION_TARGET: 330,", "BOSS_POTION_TARGET: 600,").replace("HP_USE_PCT: 0.6,", "HP_USE_PCT: 0.8,").replace("MP_USE_PCT: 0.45,", "MP_USE_PCT: 0.6,").replace("DRINK_HP_PCT: 0.55,", "DRINK_HP_PCT: 0.45,").replace("DRINK_MP_PCT: 0.5,", "DRINK_MP_PCT: 0.7,").replace("DARK_BLESSING_MIN_MP_PCT: 0.5,", "DARK_BLESSING_MIN_MP_PCT: 0.7,").replace(/(price: 150), reserve: 0 \}/g, "$1 }");
+const old_sales = (t) => (global.SALES_ON ? t : t.replace(/STAND_SALES_ENABLED: true/, "STAND_SALES_ENABLED: false"));
+const norm_src = (t) => old_sales(old_potions(join_cfg(t))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
@@ -3582,7 +3586,7 @@ const TASK_ORDER = () => [...MERCH_SRC.matchAll(/sched_add\(\{\s*name: "(\w+)"/g
 T("SC1 scheduler: the task order is the one agreed with Sean (guards against an accidental reorder)", async (w) => {
   if (!IS_V5) return skip_v4;
   const got = TASK_ORDER().join(",");
-  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck"; // Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
+  const want = "kit,manual,hold,bankxs,sellnow,sale,tidy,sweep,mluck_town,mluck_party,exchange,exchange2,compound,upgrade,craft,donate,lottery,market,ron,mluck,standtest,standsale"; // Sean-approved order (Phase 3); v4 was manual,exchange,donate,lottery,mluck,craft,compound,tidy,sweep,upgrade
   return [[got === want, "order is " + got]];
 });
 T("SC2 scheduler: set(\"sched_status\",\"1\") prints every task's timer and clears the key", async (w) => {
@@ -4474,6 +4478,156 @@ T("PT2 paid protection: not bought for a cheap item", async (w) => {
   const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items, Wr.items).filter((i) => i && i.name === "xmassweater");
   const up = all.filter((i) => (i.level || 0) >= 1).length;
   return [[quotes.length > 0, "asked for a quote: " + quotes.length], [subs.length === 0 && logged(w, "Goodies", /Protection not bought/), "protected attempts: " + subs.length]];
+});
+const super_run = async (fn) => { global.SUPER_ON = true; try { return await fn(); } finally { global.SUPER_ON = false; } };
+T("PX1 Super potions: the Merchant restocks to 1000 of each hpotx / mpotx", (w) => super_run(async () => {
+  w.G.items.hpotx = { g: 10000, s: 9999, type: "pot", gives: [["hp", 10000]] }; w.G.items.mpotx = { g: 10000, s: 9999, type: "pot", gives: [["mp", 10000]] };
+  w.bank.gold = 2000000000;
+  const m = merchant_char(w, { gold: 30000000 });
+  await w.clock.run(200);
+  const q = (n) => m.items.filter((i) => i && i.name === n).reduce((a, i) => a + (i.q || 1), 0);
+  return [[q("hpotx") === 1000 && q("mpotx") === 1000, "carries " + q("hpotx") + " / " + q("mpotx")]];
+}));
+T("PX2 Super potions: Warrior and Priest drink hpotx / mpotx first and fall back to the old ones when out", (w) => super_run(async () => {
+  const W = warrior_char(w, { x: 0, y: 0, hp: 1000, max_hp: 2000 });
+  const used = [];
+  W.sb.equip = (i) => { const it = W.sb.character.items[i]; if (it) used.push(it.name); return Promise.resolve({}); };
+  add_item(W, "hpotx", 5); add_item(W, "hpot1", 5);
+  await w.clock.run(15);
+  const first = used.filter((n) => /pot/.test(n))[0];
+  W.sb.character.items.forEach((it, i) => { if (it && it.name === "hpotx") W.sb.character.items[i] = null; });
+  used.length = 0;
+  await w.clock.run(15);
+  const then = used.filter((n) => /pot/.test(n))[0];
+  return [[first === "hpotx", "drank first: " + first], [then === "hpot1", "then: " + then]];
+}));
+const sales_run = async (fn) => { global.SALES_ON = true; try { return await fn(); } finally { global.SALES_ON = false; } };
+const sales_world = (w) => {
+  Object.assign(w.G.items, {
+    hdagger: { type: "weapon", wtype: "dagger", class: ["rogue"], g: 2400000, upgrade: { attack: 1 } },
+    mshield: { type: "shield", g: 1200000, upgrade: { armor: 1 } },
+    hotchocolate: { type: "elixir", g: 6000, s: 9999 },
+    eggnog: { type: "elixir", g: 6000, s: 9999 },
+    frostcore: { type: "material", g: 88000, s: 9999 },
+    exoarm: { type: "misc_offhand", g: 48000000, compound: { str: 1 } },
+  });
+  w.G.craft = Object.assign(w.G.craft || {}, { nogcake: { items: [[1, "eggnog"]] } });
+  w.bank.items0.push({ name: "mshield", level: 2 }, { name: "mshield", level: 1 }, { name: "hdagger", level: 0 }, { name: "exoarm", level: 0 });
+  w.bank.items1.push({ name: "hotchocolate", q: 400 }, { name: "eggnog", q: 85 }, { name: "frostcore", q: 200 }, { name: "hotchocolate", q: 365 });
+};
+const sales_party = (w) => {
+  const L = fake_ranger(w); const F = make_char(w, ROSTER.priest.name, { x: -110, y: 25 }); const Wr = make_char(w, ROSTER.warrior.name, { x: -110, y: 35 });
+  const send = () => { gear_rep(L, {}); F.sb.send_cm("Goodies", { type: "gear_report", slots: { offhand: { name: "mshield", level: 2 } }, bag: {}, alt: {}, map: "main", x: -110, y: 25 }); Wr.sb.send_cm("Goodies", { type: "gear_report", slots: { offhand: { name: "mshield", level: 2 } }, bag: {}, alt: { offhand: { name: "mshield", level: 2 } }, map: "main", x: -110, y: 35 }); };
+  send(); w.clock.every(send, 60000);
+};
+const listed = (m) => Object.keys(m.slots).filter((k) => /^trade([5-9]|1\d|2\d)$/.test(k) && m.slots[k]).map((k) => m.slots[k]);
+T("STS1 stand sales: unusable gear at 2x, approved spare (highest level only) at 10x, bulk consumable at 25x; crafting materials and valuables stay", (w) => sales_run(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"]]));
+  bank_socket(w, m, true);
+  m.sb.calculate_item_value = (it) => w.G.items[it.name].g + (it.level || 0) * 20000;
+  const prices = {}; const trade = m.sb.trade; m.sb.trade = (i, slot, price, q) => { prices[m.items[i].name] = price; return trade(i, slot, price, q); };
+  sales_party(w);
+  await w.clock.run(400);
+  const names = listed(m).map((x) => x.name).sort().join(",");
+  const bank = [].concat(...Object.values(w.bank).filter(Array.isArray)).filter(Boolean);
+  const hc = listed(m).filter((x) => x.name === "hotchocolate").reduce((a, x) => a + (x.q || 1), 0);
+  return [[names === "hdagger,hotchocolate,mshield", "listed: " + names], [prices.hdagger === 4800000 && prices.mshield === 12400000 && prices.hotchocolate === 150000, "prices " + JSON.stringify(prices)], [hc === 765, "whole stacks listed: " + hc],
+    [bank.some((x) => x.name === "mshield" && x.level === 1) && bank.some((x) => x.name === "exoarm"), "the +1 shield and the arm stay"], [bank.concat(m.items.filter(Boolean)).some((x) => x.name === "eggnog"), "eggnog is a crafting ingredient here: kept"]];
+}));
+T("STS2 stand sales: after the highest spare sells, the lower copy is not promoted", (w) => sales_run(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"], [/STAND_SALES_EVERY_MS: 3600000/, "STAND_SALES_EVERY_MS: 600000"]]));
+  bank_socket(w, m, true);
+  m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  sales_party(w);
+  await w.clock.run(400);
+  const k = Object.keys(m.slots).find((k) => m.slots[k] && m.slots[k].name === "mshield");
+  if (k) delete m.slots[k];
+  await w.clock.run(900);
+  return [[!!k, "the +2 was listed first"], [!listed(m).some((x) => x.name === "mshield"), "the +1 is not listed after the sale"]];
+}));
+const db_setup = (w, wx, extra) => {
+  w.G.skills = Object.assign(w.G.skills || {}, { darkblessing: { level: 70, mp: 900, range: 600 } });
+  const L = make_char(w, ROSTER.ranger.name, Object.assign({ x: 40, y: 0, hp: 1000, max_hp: 1000, target: "m1" }, extra || {}));
+  const W = make_char(w, ROSTER.warrior.name, { x: wx, y: 10, hp: 800, max_hp: 1000 });
+  w.party.SexyWexy = "SexyDexy";
+  const P = priest_char(w, { x: 0, y: 0, level: 75, mp: 1500, max_mp: 1500 });
+  const E = P.sb.parent.entities; E.SexyDexy = L; E.SexyWexy = W; L.target = "m1";
+  E.m1 = { id: "m1", type: "monster", mtype: "bee", x: 60, y: 0, map: "main", hp: 100, max_hp: 100, visible: true, dead: false };
+  return { P, E };
+};
+T("DB1 Dark Blessing: cast in a normal hunt even while the Warrior needs healing", async (w) => {
+  if (!IS_R5) return skip_r4;
+  const { P } = db_setup(w, 30);
+  await w.clock.run(5);
+  return [[P.skills.indexOf("darkblessing") !== -1, "blessed: " + JSON.stringify(P.skills.slice(0, 3))], [P.heals.length > 0, "and still healing: " + P.heals.length]];
+});
+T("DB2 Dark Blessing: waits in a normal hunt while a fighter is outside its range", async (w) => {
+  if (!IS_R5) return skip_r4;
+  const { P } = db_setup(w, 900);
+  await w.clock.run(2);
+  return [[P.skills.indexOf("darkblessing") === -1, "not cast: " + JSON.stringify(P.skills.slice(0, 3))]];
+});
+T("DB3 Dark Blessing: at a co-op boss it is cast for strangers too, with little MP left", async (w) => {
+  if (!IS_R5) return skip_r4;
+  w.G.skills = Object.assign(w.G.skills || {}, { darkblessing: { level: 70, mp: 900, range: 600 } });
+  w.G.monsters.franky = { hp: 120000000, cooperative: true };
+  const P = priest_char(w, { x: 0, y: 0, level: 75, mp: 950, max_mp: 14000 });
+  const E = P.sb.parent.entities;
+  E.Alice = { id: "Alice", name: "Alice", type: "character", x: 200, y: 0, map: "main", hp: 100, max_hp: 100, visible: true };
+  E.f1 = { id: "f1", type: "monster", mtype: "franky", x: 250, y: 0, map: "main", hp: 1e8, max_hp: 1.2e8, target: "Alice", visible: true, dead: false };
+  await w.clock.run(3);
+  return [[P.skills.indexOf("darkblessing") !== -1, "blessed: " + JSON.stringify(P.skills.slice(0, 3))]];
+});
+// two stands, each with its own listings: opening one swaps the trade slots (Sean's server)
+const two_stands = (w, m) => {
+  add_item(m, "stand0", 1); add_item(m, "stand0", 1);
+  const at = m.items.map((it, i) => (it && it.name === "stand0" ? i : -1)).filter((i) => i >= 0);
+  const store = {}; let cur = at[0]; w.opened = []; w.store["Goodies:stand_test"] = JSON.stringify({ n: 2, ok: true });
+  const swap = (i) => { if (i === cur) return; const keep = {}; for (const k in m.slots) if (/^trade/.test(k)) { keep[k] = m.slots[k]; delete m.slots[k]; } store[cur] = keep; Object.assign(m.slots, store[i] || {}); cur = i; };
+  m.sb.open_stand = (num) => { const i = num === undefined ? at[at.length - 1] : num; swap(i); w.opened.push(i); m.stand = true; return Promise.resolve({}); };
+  return { at, held: (i) => Object.values((i === cur ? m.slots : store[i]) || {}).filter((x) => x && x.name), current: () => cur };
+};
+const full_stand = (m) => { for (let i = 5; i <= 16; i++) m.slots["trade" + i] = { name: "gem0", q: 1, rid: "f" + i }; };
+const STS_OVR = MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"], [/STAND_SALES_EVERY_MS: 3600000/, "STAND_SALES_EVERY_MS: 600000"]]);
+T("STS3 two stands: with the selling stand full the listings go to the second stand, and the first is open again afterwards", (w) => sales_run(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STS_OVR);
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  const T2 = two_stands(w, m); full_stand(m); sales_party(w);
+  await w.clock.run(400);
+  const second = T2.held(T2.at[1]).map((x) => x.name).sort().join(",");
+  return [[second === "hdagger,hotchocolate,mshield", "second stand holds: " + second], [T2.current() === T2.at[0], "first stand open again: " + T2.current() + " of " + T2.at], [w.opened.length > 0 && T2.held(T2.at[0]).filter((x) => x.name === "gem0").length === 12, "first stand untouched"]];
+}));
+T("STS4 two stands: a freed slot on the selling stand pulls an item over from the second stand", (w) => sales_run(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STS_OVR);
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  const T2 = two_stands(w, m); full_stand(m); sales_party(w);
+  await w.clock.run(400);
+  delete m.slots.trade5; delete m.slots.trade6; // two sales on the first stand (one slot stays free for manual sales)
+  await w.clock.run(900);
+  const first = T2.held(T2.at[0]).map((x) => x.name).filter((n) => !/gem0|pot/.test(n)).join(",");
+  const second = T2.held(T2.at[1]).map((x) => x.name);
+  return [[first === "hotchocolate", "moved up the most valuable listing: " + first], [second.indexOf("hotchocolate") === -1 && second.length === 2, "second stand keeps: " + second.join(",")]];
+}));
+const STT_OVR = MERCH_OVR_COMPOUND.concat([[/STAND_SALES_FIRST_MS: 180000/, "STAND_SALES_FIRST_MS: 70000"]]);
+T("STT1 stand self-test: two stands that behave -> passes, test item back in the bag, first stand open, result saved", async (w) => {
+  const m = merchant_char(w, { gold: 50000 }, STT_OVR);
+  const T2 = two_stands(w, m); delete w.store["Goodies:stand_test"]; full_stand(m);
+  await w.clock.run(300);
+  const saved = JSON.parse(w.store["Goodies:stand_test"] || "{}");
+  const hp = m.items.filter((i) => i && i.name === "hpot0").reduce((a, i) => a + (i.q || 1), 0);
+  return [[logged(w, "Goodies", /Stand test: PASSED/), "passed line"], [saved.ok === true && saved.n === 2, "saved " + JSON.stringify(saved)], [logged(w, "Goodies", /test item taken back into the bag \((\d+) of \1\)/), "hpot0 back: " + hp], [T2.current() === T2.at[0], "first stand showing"], [T2.held(T2.at[1]).length === 0, "nothing left on the second stand"]];
+});
+T("STT2 stand self-test: stands that share their slots -> fails, nothing left up, storage stays unused", async (w) => {
+  const m = merchant_char(w, { gold: 50000 }, STT_OVR);
+  add_item(m, "stand0", 1); add_item(m, "stand0", 1);
+  m.sb.open_stand = () => { m.stand = true; return Promise.resolve({}); }; full_stand(m);
+  await w.clock.run(300);
+  const saved = JSON.parse(w.store["Goodies:stand_test"] || "{}");
+  return [[logged(w, "Goodies", /Stand test: FAILED/), "failed line"], [saved.ok === false, "saved " + JSON.stringify(saved)]];
 });
 // ----------------------------------------------------------------------------------------------------------------
 (async () => {

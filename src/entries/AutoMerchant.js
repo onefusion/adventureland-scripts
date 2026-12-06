@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
     game_log("[Merchant] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Merchant"), slot: AL.config.for_script("Merchant").SELF_CODE_SLOT, restart: AutoMerchantV5 }), 60000);
     return;
@@ -60,6 +60,7 @@ try {
   // @include ../merchant/24-budgets-scheduler.js
   // @include ../merchant/25-sale-basher-market.js
   // @include ../merchant/26-sell-round-hold-bank-excess.js
+  // @include ../merchant/29-stand-sales.js
   // @include ../merchant/28-gear-goals.js
   // @include ../merchant/27-status-report.js
   async function main() {

@@ -19,18 +19,18 @@
     BUDGET_PERSIST_MS: 6 * 3600000, // scroll budgets survive a reload for this long
     HELLO_DELAY_MS: 4000, // restart handshake: send hello this long after start
 
-    HP_POTION: "hpot1", // delivery potions for the Ranger (tier-1)
-    MP_POTION: "mpot1",
+    HP_POTION: "hpotx", // delivery potions: Super HP Potion (Sean 2026-12-05)
+    MP_POTION: "mpotx", // Super MP Potion
 
     STAND_SPOT: { map: "main", x: -115, y: -5 }, // moved here by Sean (main map)
     STAND_SPOT_RADIUS: 40, // smart_move stops ~20px short of its target
 
     // Potions kept in the INVENTORY for deliveries to the Ranger
     // The Merchant stays in town, so he keeps a big surplus for the courier Ranger (up to 3 x 250 per type on a full party refill).
-    STOCK_TARGET: 3000, // buy up to this many of each tier-1 delivery potion (100g each). Sean 2026-12-05: was 1000
-    STOCK_LOW: 1500, // go shopping (and withdraw gold first when short) when either tier-1 potion drops below this
-    BOSS_STOCK_TARGET: 4000, // while a boss event is live (Grinch/Snowman on the server) the delivery stock is raised to this (the Rangers burn potions in a long fight; Goodies stands next to the post)
-    BOSS_STOCK_LOW: 2500, // ...and he goes shopping below this
+    STOCK_TARGET: 1000, // carry this many of each Super potion (10000g each: a full restock of both is 20M). Sean 2026-12-05
+    STOCK_LOW: 700, // go shopping (and withdraw gold first when short) when either drops below this
+    BOSS_STOCK_TARGET: 1000, // the same while a boss event is live
+    BOSS_STOCK_LOW: 700,
     POTION_BANK_CAP_PCT: 0.05, // one potion-funding withdrawal never takes more than this share of the bank's gold
     MAX_REQUEST: 1500, // refuse absurd delivery requests
 
@@ -68,13 +68,28 @@
     MARKET_CRAFT_BUY: true, // v5: also buy the missing ingredients of a CRAFT_TARGETS item (Venom Band) at Ponty, within the limits above (needs MARKET_BUY)
     MARKET_CRAFT_OVERBUY: 10, // ...a listing may exceed what is missing by at most this many units
     SALE_FIRST_SLOT: 5, // trade slots 1-4 belong to the potion listings
+    // Automatic stand sales (Sean 2026-12-05). Listed items stay in their stand slots while the stand is closed, so this is storage too.
+    // "value" = the game's item value (at the item's level); the stand price is a multiple of it.
+    STAND_SALES_ENABLED: true,
+    STAND_SALES_EVERY_MS: 3600000, // bank + stand visit; console: set("stand_sale", "1") runs it at the next chance
+    STAND_SALES_FIRST_MS: 180000,
+    STAND_TEST_ENABLED: true, // when 2+ stands are in the bag he tests them once (task standtest); storage stands are only used after it passed
+    STAND_EXTRA: true, // a second stand in the bag is overflow storage: filled when the first (selling) stand is full, moved back as it sells (Sean 2026-12-05)
+    STAND_SALES_KEEP_SLOTS: 1, // stand slots left free for a manual set("sell_item", ...)
+    STAND_PARTY_CLASSES: ["ranger", "warrior", "priest"],
+    STAND_UNUSABLE_MULT: 2, // gear nobody in the party can use (class / weapon type)
+    STAND_SPARE_MULT: 10, // approved spares: ONLY copies at the highest level seen of that item; lower copies are kept
+    STAND_SPARES: ["mshield", "horsecape", "xboots", "harmor", "hpants", "hboots", "hgloves"],
+    STAND_BULK_MULT: 25, // bulk consumables; never one that is a crafting ingredient or an exchange item
+    STAND_BULK: ["hotchocolate", "eggnog"],
+    STAND_NEVER: ["exoarm", "northstar", "xpants", "fury", "santasbelt", "mcape", "bottleofxp"], // valuable or still useful: never listed (nor scrolls, offerings, exchange items, NEVER_SELL)
     STAND_LISTINGS: [
       // tier-0 is stand-only stock now (the Ranger uses tier-1), so no delivery reserve
       { name: "hpot0", slot: 1, qty: 50, price: 25, reserve: 0 },
       { name: "mpot0", slot: 2, qty: 50, price: 25, reserve: 0 },
-      // tier-1 is the Ranger's delivery stock: only the spare above STOCK_LOW is listed
-      { name: "hpot1", slot: 3, qty: 50, price: 150 },
-      { name: "mpot1", slot: 4, qty: 50, price: 150 },
+      // the old tier-1 delivery stock: nobody is restocked with it any more, so all of it is for sale (Super potions are never listed)
+      { name: "hpot1", slot: 3, qty: 50, price: 150, reserve: 0 },
+      { name: "mpot1", slot: 4, qty: 50, price: 150, reserve: 0 },
     ],
 
     // Tier-0 potions: also kept at 1,000 each (courier surplus; part of the stand listing). Bought with gold above the floor below,
@@ -140,7 +155,7 @@
     HP_USE_PCT: 0.7, // below this fraction of max HP: drink a potion (or go buy one)
     FLEE_HP_PCT: 0.25,
     // The Grinch (and other event mobs) can teleport to and hit the Merchant too.
-    SELF_HEAL_POTION: "hpot0", // what he buys at Ernis for himself when he has no HP potion at all
+    SELF_HEAL_POTION: "hpotx", // what he buys at Ernis for himself when he has no HP potion at all
     SELF_HEAL_BUY: 5, // how many to buy on such a trip (a few, since hits tend to come in bursts)
 
     // --- Compounding accessories (3 identical items + a compound scroll -> 1 item one level higher) ---

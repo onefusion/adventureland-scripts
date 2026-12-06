@@ -12,6 +12,7 @@
 // @include engage.js
 // @include attrs.js
 // @include protect.js
+// @include pots.js
 // @include testmode.js
 
 // delivered with require_code("lib") (probe 2026-11-20: sync, module body runs on EVERY call, exports/module.exports work, a top-level return does not).

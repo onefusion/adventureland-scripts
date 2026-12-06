@@ -1,0 +1,382 @@
+  // ============================ STAND SALES (Sean 2026-12-05) ============================
+  // Three kinds go on the stand by themselves: gear nobody in the party can use, approved spares (highest level only) and bulk
+  // consumables. Everything else is never listed here. What sits in a trade slot does not use bag or bank space.
+  const GEAR_TYPES = ["weapon", "shield", "source", "quiver", "misc_offhand", "helmet", "chest", "pants", "shoes", "gloves", "ring", "earring", "amulet", "belt", "cape", "orb"];
+  const stand_craft_item = (name, only_targets) =>
+    Object.keys(G.craft || {}).some(
+      (k) =>
+        (!only_targets || CFG.CRAFT_TARGETS.some((t) => t.item === k)) &&
+        ((G.craft[k] && G.craft[k].items) || []).some((x) => x[1] === name)
+    );
+  function stand_blocked(it) {
+    const d = G.items[it.name];
+    return (
+      !d || !!it.l || !!it.p || !!it.expires || !!d.e || !!d.quest ||
+      /^([cux]?scroll|offering|[hm]pot)/.test(it.name) ||
+      CFG.STAND_NEVER.indexOf(it.name) !== -1 ||
+      CFG.JUNK_SELLABLE.indexOf(it.name) !== -1 || // junk keeps going to Gabriel
+      never_sell(it)
+    );
+  }
+  function stand_unusable(name) {
+    const d = G.items[name];
+    if (!d || GEAR_TYPES.indexOf(d.type) === -1) return false;
+    const mine = CFG.STAND_PARTY_CLASSES;
+    if (d.class && d.class.length && !d.class.some((c) => mine.indexOf(c) !== -1)) return true;
+    if (d.type !== "weapon" || !d.wtype || !G.classes) return false;
+    if (!mine.every((c) => G.classes[c])) return false;
+    return !mine.some((c) => ["mainhand", "offhand", "doublehand"].some((h) => (G.classes[c][h] || {})[d.wtype]));
+  }
+  // "unusable" | "spare" | "bulk" | null
+  function stand_kind(it) {
+    if (!it || stand_blocked(it)) return null;
+    if (CFG.STAND_BULK.indexOf(it.name) !== -1) return stand_craft_item(it.name) ? null : "bulk";
+    if (stand_craft_item(it.name, true)) return null;
+    if (CFG.STAND_SPARES.indexOf(it.name) !== -1) return "spare";
+    return stand_unusable(it.name) ? "unusable" : null;
+  }
+  function stand_price(kind, it) {
+    const d = G.items[it.name];
+    let v = Number(d && d.g) || 0;
+    if (it.level) {
+      const fn = value_fn();
+      v = fn ? Number(fn({ name: it.name, level: it.level }, 1)) || 0 : 0; // no value function: an upgraded item cannot be priced
+    }
+    const mult = kind === "bulk" ? CFG.STAND_BULK_MULT : kind === "spare" ? CFG.STAND_SPARE_MULT : CFG.STAND_UNUSABLE_MULT;
+    return Math.round(v * mult);
+  }
+  const stand_party = () => [CFG.RANGER_NAME].concat((CFG.SUPPORT_NAMES || []).filter((n) => n !== CFG.RANGER_NAME));
+  // a spare that is better than the same item somebody wears is not a spare
+  const spare_wanted = (it) =>
+    stand_party().some((who) => {
+      const g = gear_of(who);
+      return Object.values((g && g.slots) || {}).some((w) => w && w.name === it.name && (w.level || 0) < (it.level || 0));
+    });
+  const stand_listed = () => {
+    const out = [];
+    for (let n = 1; n <= trade_slot_count(); n++) {
+      const x = character.slots && character.slots["trade" + n];
+      if (x && x.name) out.push({ n, it: x });
+    }
+    return out;
+  };
+  // free slots of the stand whose listings are showing: the selling stand keeps its potion slots and a spare one, storage stands use all
+  const stand_free = (selling) => {
+    const out = [];
+    for (let n = selling ? CFG.SALE_FIRST_SLOT : 1; n <= trade_slot_count(); n++)
+      if (!(character.slots && character.slots["trade" + n] && character.slots["trade" + n].name)) out.push(n);
+    return selling ? out.slice(0, Math.max(0, out.length - CFG.STAND_SALES_KEEP_SLOTS)) : out;
+  };
+  // the highest level ever seen per spare item survives sales and reloads, so a sold +2 does not promote the +1
+  function spare_levels(items) {
+    let high = {};
+    try {
+      high = JSON.parse(get("stand_high") || "{}") || {};
+    } catch (e) {}
+    for (const it of items)
+      if (it && CFG.STAND_SPARES.indexOf(it.name) !== -1) high[it.name] = Math.max(high[it.name] || 0, it.level || 0);
+    try {
+      set("stand_high", JSON.stringify(high));
+    } catch (e) {}
+    return high;
+  }
+  function stand_candidates(views) {
+    const found = [];
+    for (let i = 0; i < character.isize; i++) if (character.items[i]) found.push({ it: character.items[i], bag: i });
+    for (const pack in character.bank || {}) {
+      if (!/^items\d+$/.test(pack) || !Array.isArray(character.bank[pack])) continue;
+      character.bank[pack].forEach((it, i) => it && found.push({ it, pack, i }));
+    }
+    const listed = [].concat(...views.map((v) => v.listed));
+    for (const v of views.slice(1)) for (const x of v.listed) found.push({ it: x.it, stand: v.idx, n: x.n }); // stored on another stand: may move up
+    const high = spare_levels(found.map((f) => f.it).concat(listed.map((x) => x.it)));
+    const spares_ok = stand_party().every(gear_fresh_for);
+    const out = [];
+    for (const f of found) {
+      const kind = stand_kind(f.it);
+      if (!kind) continue;
+      if (kind === "spare" && (!spares_ok || (f.it.level || 0) < (high[f.it.name] || 0) || spare_wanted(f.it))) continue;
+      const price = stand_price(kind, f.it);
+      if (price > 0) out.push(Object.assign({ kind, price, name: f.it.name, level: f.it.level || 0, q: f.it.q || 1, stack: !!G.items[f.it.name].s }, f));
+    }
+    return out.sort((a, b) => b.price * b.q - a.price * a.q);
+  }
+  const stand_label = (c) => (c.stack ? c.name : c.name + " +" + c.level);
+  const stand_view = (idx) => ({ idx, listed: stand_listed().map((x) => ({ n: x.n, it: Object.assign({}, x.it) })), free: stand_free(idx === stand_items()[0]) });
+  async function switch_stand(idx) {
+    if (character.stand) {
+      await call(() => close_stand());
+      await call(() => wait_for(() => !character.stand, 3000));
+    }
+    await call(() => (idx === undefined ? open_stand() : open_stand(idx)));
+    const r = await call(() => wait_for(() => !!character.stand, 3000));
+    await wait(800); // the trade slots follow the stand that is open
+    return !r.failed;
+  }
+  const slots_print = (v) => JSON.stringify(v.listed.map((x) => [x.n, x.it.name, x.it.rid, x.it.q]));
+  // what every stand holds. views[0] is the selling stand.
+  async function look_at_stands() {
+    const idx = stand_items();
+    if (!CFG.STAND_EXTRA || idx.length < 2 || S.stand_shared || !stand_verified()) return [stand_view(idx[0])];
+    const r = await travel(CFG.STAND_SPOT, 0, "stand sales: looking at the stands");
+    if (r.failed) return null;
+    const views = [];
+    for (const i of idx) {
+      if (!(await switch_stand(i))) {
+        say("Stand sales: could not open the stand in bag slot " + i, "#CF575F");
+        if (!views.length) return null;
+        continue;
+      }
+      const v = stand_view(i);
+      if (views.length && views[0].listed.length && slots_print(v) === slots_print(views[0])) {
+        S.stand_shared = true;
+        say("Stand sales: the second stand shows the same listings as the first - using only the first", "#CF575F");
+        break;
+      }
+      views.push(v);
+    }
+    await switch_stand(idx[0]);
+    await call(() => close_stand());
+    return views;
+  }
+  async function list_one(p, slot) {
+    const c = p.c;
+    const idx = bag_list((x) => x.name === c.name && (c.stack || (x.level || 0) === c.level) && stand_kind(x) === c.kind)
+      .sort((a, b) => (character.items[b].q || 1) - (character.items[a].q || 1))[0];
+    if (idx === undefined) return false;
+    const q = c.stack ? character.items[idx].q || 1 : 1;
+    const res = await call(() => trade(idx, slot, c.price, q));
+    const up = await call(() => wait_for(() => !!(character.slots["trade" + slot] && character.slots["trade" + slot].name === c.name), 4000));
+    if (res.failed || up.failed) {
+      say("Stand sales: listing " + stand_label(c) + " failed: " + (res.reason || up.reason), "#CF575F");
+      return false;
+    }
+    say("Stand sales: " + (q > 1 ? q + "x " : "") + stand_label(c) + " on trade" + slot + (p.to ? " of stand " + (p.to + 1) + " (storage)" : "") + " @ " + c.price + " (" + c.kind + ")", "#58CF40");
+    return true;
+  }
+  async function take_off(slot) {
+    await call(() => unequip("trade" + slot));
+    const r = await call(() => wait_for(() => !(character.slots["trade" + slot] && character.slots["trade" + slot].name), 3000));
+    return !r.failed;
+  }
+  async function stand_sales_round() {
+    S.standsale_force = false;
+    S.standsale_next = now() + CFG.STAND_SALES_EVERY_MS;
+    await drain_stand("a stand sales round");
+    const views = await look_at_stands();
+    if (!views || !(await open_bank_for_compound())) return go_home();
+    const all = stand_candidates(views);
+    const free = views.map((v) => v.free.length);
+    const picks = []; // one entry per listing to make: p.to = which view (0 = selling stand)
+    const stacks = {};
+    for (const c of all) {
+      const stored = c.stand !== undefined;
+      if (c.stack && !stored && stacks[c.name]) {
+        stacks[c.name].parts.push(c);
+        continue;
+      }
+      const cur = c.stack && views[0].listed.find((x) => x.it.name === c.name && x.n >= CFG.SALE_FIRST_SLOT);
+      let to = 0;
+      if (cur) {
+        if (stored) continue;
+      } else {
+        to = free.findIndex((n, k) => n > 0 && (k === 0 || !stored)); // a stored item only ever moves up to the selling stand
+        if (to < 0) continue;
+        free[to]--;
+      }
+      const p = { c, cur: cur || null, to, parts: [c] };
+      if (c.stack && !stored) stacks[c.name] = p;
+      picks.push(p);
+    }
+    const taken = [];
+    for (const p of picks) {
+      if (has_jobs()) break;
+      let got = false;
+      for (const part of p.parts) {
+        if (part.pack === undefined) {
+          got = true; // already in the bag, or on a storage stand
+          continue;
+        }
+        if (free_slots() < 2) break;
+        const x = character.bank[part.pack] && character.bank[part.pack][part.i];
+        if (!x || x.name !== part.name) continue;
+        const before = quantity(part.name);
+        const res = await call(() => bank_retrieve(part.pack, part.i));
+        const ok = await call(() => wait_for(() => quantity(part.name) > before, 4000));
+        if (res.failed || ok.failed) say("Stand sales: could not take " + stand_label(part) + " out of the bank", "#CF575F");
+        else got = true;
+      }
+      if (got) taken.push(p);
+    }
+    if (!taken.length) {
+      say("Stand sales: nothing new to list (" + all.length + " candidate stack(s), " + free[0] + " free stand slot(s))");
+      return go_home();
+    }
+    const r = await travel(CFG.STAND_SPOT, 0, "stand sales: back to the stand");
+    if (r.failed) return;
+    const multi = views.length > 1;
+    let n = 0;
+    try {
+      // first take what moves up off the storage stands
+      for (const v of views.slice(1)) {
+        const up = taken.filter((p) => p.c.stand === v.idx);
+        if (!up.length || has_jobs() || !(await switch_stand(v.idx))) continue;
+        for (const p of up) p.off = free_slots() > 1 && (await take_off(p.c.n));
+      }
+      for (let k = 0; k < views.length; k++) {
+        const mine = taken.filter((p) => p.to === k && (p.c.stand === undefined || p.off));
+        if (!mine.length || has_jobs()) continue;
+        if (multi) {
+          if (!(await switch_stand(views[k].idx))) continue;
+        } else if (!character.stand) {
+          await call(() => open_selling_stand());
+          await wait(500);
+        }
+        for (const p of mine) {
+          if (has_jobs()) break;
+          let slot = 0;
+          if (p.cur) {
+            if (!(await take_off(p.cur.n))) continue;
+            slot = p.cur.n;
+          } else slot = stand_free(k === 0)[0];
+          if (slot && (await list_one(p, slot))) n++;
+        }
+      }
+    } finally {
+      if (multi) {
+        await switch_stand(stand_items()[0]); // the selling stand is the one showing again
+        await call(() => close_stand()); // go_home / ensure_stand open it at the spot
+      }
+    }
+    say("Stand sales: " + n + " listing(s) made");
+    return go_home();
+  }
+  function stand_sales_due() {
+    try {
+      if (String(get("stand_sale") || "")) {
+        set("stand_sale", "");
+        S.standsale_force = true;
+      }
+    } catch (e) {}
+    if (S.standsale_next === undefined) S.standsale_next = now() + CFG.STAND_SALES_FIRST_MS;
+    return !has_jobs() && (!!S.standsale_force || (CFG.STAND_SALES_ENABLED && !is_paused() && now() >= S.standsale_next)) && free_slots() >= 3;
+  }
+  // ---- live self-test of a second stand (Sean 2026-12-05): runs by itself once when the bag holds 2+ stands (again if their number changes) ----
+  const stand_verified = () => {
+    try {
+      const r = JSON.parse(get("stand_test") || "null");
+      return !!r && !!r.ok && r.n === stand_items().length;
+    } catch (e) {
+      return false;
+    }
+  };
+  const snap_slots = () => {
+    const o = [];
+    for (let n = 1; n <= trade_slot_count(); n++) {
+      const x = character.slots && character.slots["trade" + n];
+      if (x && x.name) o.push(n + ":" + x.name + ":" + (x.q || 1) + ":" + (x.rid || ""));
+    }
+    return o.join("|");
+  };
+  function stand_test_due() {
+    if (!CFG.STAND_TEST_ENABLED || has_jobs() || is_paused()) return false;
+    try {
+      if (String(get("stand_retest") || "")) {
+        set("stand_retest", "");
+        set("stand_test", "");
+        S.standtest_next = 0;
+      }
+    } catch (e) {}
+    if (S.standtest_next === undefined) S.standtest_next = now() + 60000;
+    return stand_items().length >= 2 && !stand_verified() && now() >= S.standtest_next && free_slots() >= 2;
+  }
+  async function stand_selftest() {
+    S.standtest_next = now() + 15 * 60000;
+    const idx = stand_items();
+    const lines = [];
+    let ok = true;
+    const check = (good, msg) => {
+      lines.push((good ? "ok: " : "FAIL: ") + msg);
+      if (!good) ok = false;
+    };
+    const pot = bag_list((x) => x.name === "hpot0" && (x.q || 1) >= 2)[0];
+    if (pot === undefined) {
+      say("Stand test: needs 2+ Health Potions (hpot0) in the bag as the test item - trying again later", "#CF575F");
+      return;
+    }
+    await drain_stand("the stand test");
+    const r = await travel(CFG.STAND_SPOT, 0, "stand test: back to the stand");
+    if (r.failed) return;
+    say("Stand test: " + idx.length + " stands in the bag (bag slots " + idx.join(",") + "). One hpot0 goes up at an absurd price and comes back; nothing else is touched", "#51D2E1");
+    let placed = null;
+    try {
+      check(await switch_stand(idx[0]), "first stand opens");
+      const a0 = snap_slots();
+      check(trade_slot_count() >= 16, "first stand shows " + trade_slot_count() + " trade slots");
+      check(await switch_stand(idx[1]), "second stand opens");
+      const b0 = snap_slots();
+      check(trade_slot_count() >= 16, "second stand shows " + trade_slot_count() + " trade slots");
+      check(!(a0 && a0 === b0), "the two stands show different listings (" + (a0 ? "first has " + a0.split("|").length + " listing(s)" : "first is empty, so this cannot tell yet") + ")");
+      let slot = 0;
+      for (let n = 1; n <= trade_slot_count() && !slot; n++) if (!(character.slots["trade" + n] && character.slots["trade" + n].name)) slot = n;
+      check(slot > 0, "second stand has a free slot (" + slot + ")");
+      if (slot) {
+        const before = quantity("hpot0");
+        const t = await call(() => trade(pot, slot, 999999999, 1));
+        const up = await call(() => wait_for(() => !!(character.slots["trade" + slot] && character.slots["trade" + slot].name === "hpot0"), 4000));
+        check(!t.failed && !up.failed, "test item listed on trade" + slot + " of the second stand");
+        placed = { slot, before };
+        if (!t.failed && !up.failed) {
+          const b1 = snap_slots();
+          check(await switch_stand(idx[0]), "back to the first stand");
+          check(snap_slots() === a0, "the first stand did not change when the second got a listing");
+          await call(() => close_stand());
+          await call(() => wait_for(() => !character.stand, 3000));
+          await wait(800);
+          const shown = snap_slots();
+          lines.push("info: with every stand closed the trade slots show " + (shown === a0 ? "the first stand" : shown === b1 ? "the second stand" : shown === "" ? "nothing" : "something else (" + shown + ")"));
+          check(await switch_stand(idx[1]), "second stand opens again");
+          check(snap_slots() === b1, "the second stand kept its listing while it was closed");
+          const back = await take_off(slot);
+          check(back && quantity("hpot0") === before, "test item taken back into the bag (" + quantity("hpot0") + " of " + before + ")");
+          if (back) placed = null;
+        }
+      }
+      for (let k = 2; k < idx.length; k++) {
+        const o = await switch_stand(idx[k]);
+        const s = snap_slots();
+        check(o && !(a0 && s === a0) && !(b0 && s === b0), "stand " + (k + 1) + " opens and shows its own slots");
+      }
+    } finally {
+      if (placed && (await switch_stand(idx[1]))) await take_off(placed.slot); // never leave the test item up
+      await switch_stand(idx[0]);
+      await call(() => close_stand());
+    }
+    try {
+      set("stand_test", JSON.stringify({ n: idx.length, ok, at: now() }));
+    } catch (e) {}
+    for (const l of lines) say("Stand test: " + l, /^FAIL/.test(l) ? "#CF575F" : "#B0B0B0");
+    say(
+      ok
+        ? "Stand test: PASSED - extra stands are used as storage for stand sales"
+        : 'Stand test: FAILED - extra stands stay unused. Send me these lines. (set("stand_retest","1") repeats it)',
+      ok ? "#58CF40" : "#CF575F"
+    );
+    return go_home();
+  }
+  sched_add({
+    name: "standtest",
+    label: "Stand test",
+    due: () => stand_test_due(),
+    run: () => stand_selftest(),
+    on: () => CFG.STAND_TEST_ENABLED,
+    next: () => S.standtest_next || 0,
+  });
+  sched_add({
+    name: "standsale",
+    label: "Stand sales",
+    due: () => stand_sales_due(),
+    run: () => stand_sales_round(),
+    on: () => CFG.STAND_SALES_ENABLED,
+    next: () => S.standsale_next || 0,
+  });

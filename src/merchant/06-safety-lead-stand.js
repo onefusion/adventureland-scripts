@@ -7,7 +7,7 @@
     if (CFG.HP_POTION !== CFG.SELF_HEAL_POTION && pct < CFG.FLEE_HP_PCT)
       order.push(CFG.HP_POTION);
     for (const n of order) if (quantity(n) > 0) return n;
-    return null;
+    return quantity("hpot0") > 0 ? "hpot0" : pct < CFG.FLEE_HP_PCT && quantity("hpot1") > 0 ? "hpot1" : null;
   }
   function drink_hp(pct) {
     const name = pick_hp_potion(pct);
@@ -128,6 +128,28 @@
     return { waited: now() - started };
   }
 
+  // the stand has 16, 24 or 30 trade slots: the game lists them all in character.slots (empty ones as null)
+  const trade_slot_count = () =>
+    Object.keys(character.slots || {}).reduce((m, k) => {
+      const r = /^trade(\d+)$/.exec(k);
+      return r ? Math.max(m, Number(r[1])) : m;
+    }, 16);
+
+  // bag indices of the stand items, first one first: that is the selling stand; any further stand is storage (each keeps its own listings).
+  // open_stand() without a number would pick the LAST stand in the bag, so the number is always given.
+  const stand_items = () => {
+    const out = [];
+    for (let i = 0; i < character.isize; i++) {
+      const it = character.items[i];
+      if (it && /^stand\d/.test(it.name)) out.push(i);
+    }
+    return out;
+  };
+  const open_selling_stand = () => {
+    const i = stand_items()[0];
+    return i === undefined ? open_stand() : open_stand(i);
+  };
+
   function listed_qty(name) {
     let q = 0;
     const slots = character.slots || {};
@@ -233,7 +255,7 @@
     }
     if (is_moving(character)) return;
     if (!character.stand) {
-      await call(() => open_stand()); // no argument: finds the stand item itself
+      await call(() => open_selling_stand());
       await wait(500);
     }
     if (character.stand) await ensure_listings();
