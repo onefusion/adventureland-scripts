@@ -115,6 +115,16 @@
       if (c.stack) for (const x of own) if (x.it.name === c.name) tot += (Number(x.it.price) || c.price) * (x.it.q || 1);
       c.low = tot < CFG.STAND_MIN_VALUE;
     }
+    // a stackable already on the stand is never listed a second time: what is in the bag or the bank is merged into the listing (listing taken down, combined, listed again),
+    // unless listing + the rest would be more than one inventory stack holds - then the rest goes to the vendor (Sean 2026-12-06)
+    const qty = {};
+    for (const c of out) if (c.stack && c.stand === undefined) qty[c.name] = (qty[c.name] || 0) + c.q;
+    for (const c of out) {
+      if (!c.stack || c.stand !== undefined || c.low) continue;
+      const x = own.find((o) => o.it.name === c.name && o.n >= CFG.SALE_FIRST_SLOT);
+      const max = Number(G.items[c.name].s) || 0;
+      if (x && max > 1 && (x.it.q || 1) + qty[c.name] > max) c.low = true;
+    }
     return out.sort((a, b) => b.price * b.q - a.price * a.q);
   }
   const stand_label = (c) => (c.stack ? c.name : c.name + " +" + c.level);
@@ -213,7 +223,7 @@
         await wait(150);
       }
     }
-    if (n) say("Stand sales: " + n + " item(s) below " + CFG.STAND_MIN_VALUE + " sold to the vendor (+" + Math.max(0, character.gold - gold0) + "g)", "#58CF40");
+    if (n) say("Stand sales: " + n + " item(s) sold to the vendor (below the stand minimum of " + CFG.STAND_MIN_VALUE + ", or more than a stack holds with the listing) (+" + Math.max(0, character.gold - gold0) + "g)", "#58CF40");
     return n;
   }
   // how long a listing may stay up: STAND_AGE_BASE_MS per STAND_AGE_STEP_VALUE of listing value (at least one)

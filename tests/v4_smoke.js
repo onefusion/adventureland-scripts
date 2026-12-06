@@ -3627,7 +3627,7 @@ T("STM1 stand sales: below 30M (price x quantity) the stand-kind items go to the
   await w.clock.run(400);
   const names = listed(m).map((x) => x.name).sort().join(",");
   const left = [].concat(...Object.values(w.bank).filter(Array.isArray), m.items).filter((x) => x && (x.name === "hdagger" || (x.name === "mshield" && x.level === 2)));
-  return [[names === "hotchocolate", "listed: " + names], [left.length === 0, "the dagger and the +2 shield (under 30M) were sold: " + left.length + " left"], [logged(w, "Goodies", /below 30000000 sold to the vendor/), "vendor sale logged"]];
+  return [[names === "hotchocolate", "listed: " + names], [left.length === 0, "the dagger and the +2 shield (under 30M) were sold: " + left.length + " left"], [logged(w, "Goodies", /item\(s\) sold to the vendor/), "vendor sale logged"]];
 }));
 T("STM2 stand sales: a listing that is up for longer than its age limit goes to the vendor", (w) => stand_new(async () => {
   sales_world(w);
@@ -3663,6 +3663,17 @@ T("JM1 junk math: set(\"junk_math\",\"1\") prints every kind of item with its va
   await w.clock.run(12);
   const log = w.store["Goodies:junk_math_log"] || "";
   return [[/wcap \+3 .*junk -> vendor/.test(log), "wcap +3 junk"], [/hotchocolate x765 .*stand \(bulk\)/.test(log), "hotchocolate stack on the stand"], [/hdagger \+0 .*vendor \(unusable/.test(log), "hdagger below the minimum -> vendor"], [/SUMMARY/.test(log), "summary line"], [w.store["Goodies:junk_math"] === "", "key cleared"], [JSON.stringify(w.bank) === before, "bank untouched"]];
+}));
+T("STM4 stand sales: a stackable already listed is never listed twice - if listing + the rest is over one stack, the rest goes to the vendor and the listing stays", (w) => stand_new(async () => {
+  sales_world(w);
+  const m = merchant_char(w, { gold: 50000 }, STM_OVR.concat([[/STAND_MIN_VALUE: 30000000,/, "STAND_MIN_VALUE: 1000000,"]]));
+  bank_socket(w, m, true); m.sb.calculate_item_value = (it) => w.G.items[it.name].g;
+  m.slots.trade6 = { name: "hotchocolate", q: 9500, price: 150000, rid: "r1" };
+  sales_party(w);
+  await w.clock.run(400);
+  const hc = listed(m).filter((x) => x.name === "hotchocolate");
+  const left = [].concat(...Object.values(w.bank).filter(Array.isArray), m.items).filter((x) => x && x.name === "hotchocolate").length;
+  return [[hc.length === 1 && hc[0].q === 9500, "the 9500 listing stays alone: " + hc.map((x) => x.q).join(",")], [left === 0, "the 765 stacks were sold: " + left + " left"]];
 }));
 T("ST_FIRST stand test is first in the live scheduler table", async (w) => [[/SCHED\.tasks\.unshift\(sched_add\(\{\s*name: "standtest"/.test(MERCH_SRC), "standtest unshifted to the front"]]);
 T("SC2 scheduler: set(\"sched_status\",\"1\") prints every task's timer and clears the key", async (w) => {
