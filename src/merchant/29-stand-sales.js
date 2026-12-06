@@ -279,7 +279,13 @@
     return o.join("|");
   };
   function stand_test_due() {
-    if (!CFG.STAND_TEST_ENABLED || has_jobs() || is_paused()) return false;
+    if (!CFG.STAND_TEST_ENABLED) return false;
+    const n_stands = stand_items().length;
+    if (S.standtest_seen !== n_stands) {
+      S.standtest_seen = n_stands;
+      say("Stand test: " + n_stands + " stand(s) in the bag" + (n_stands >= 2 ? (stand_verified() ? " - already verified for this number" : " - the test starts about a minute after this line, when he is idle") : " - the test needs 2 or more (buy another Merchant Stand and put it in the bag)"), "#51D2E1");
+    }
+    if (has_jobs() || is_paused()) return false;
     try {
       if (String(get("stand_retest") || "")) {
         set("stand_retest", "");
@@ -301,7 +307,7 @@
     };
     const pot = bag_list((x) => x.name === "hpot0" && (x.q || 1) >= 2)[0];
     if (pot === undefined) {
-      say("Stand test: needs 2+ Health Potions (hpot0) in the bag as the test item - trying again later", "#CF575F");
+      say("Stand test: cannot start - needs 2 or more hpot0 in the bag as the test item (retrying in 15 min)", "#CF575F");
       return;
     }
     await drain_stand("the stand test");
@@ -356,6 +362,11 @@
       set("stand_test", JSON.stringify({ n: idx.length, ok, at: now() }));
     } catch (e) {}
     for (const l of lines) say("Stand test: " + l, /^FAIL/.test(l) ? "#CF575F" : "#B0B0B0");
+    try {
+      const block = "Stand test " + new Date().toLocaleString() + " - " + idx.length + " stands (bag slots " + idx.join(",") + ")\n" + lines.join("\n") + "\n=> " + (ok ? "PASSED" : "FAILED");
+      set("stand_test_log", block); // read it later: console.log(get("stand_test_log"))
+      console.log(block); // one block, easy to copy from the console
+    } catch (e) {}
     say(
       ok
         ? "Stand test: PASSED - extra stands are used as storage for stand sales"

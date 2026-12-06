@@ -16,7 +16,7 @@
   const say = (msg, color) => {
     ev_keep(msg);
     // status and report lines, plus every problem line (red / amber colour), also go to the console where they are easy to copy
-    if (CFG.CONSOLE_ALL || (CFG.CONSOLE_STATUS && (/^(Loop since last status|Goal: |Farm goal|Boss|boss|Monster hunt|DANGER|Dead|Told the|Courier|Delivery received|Stopgap|Bank |ERROR|Cannot|Could not|Hurt and)/.test(String(msg)) || color === "#CF575F" || color === "#E1A951" || color === "#E0A040")))
+    if (CFG.CONSOLE_ALL || (CFG.CONSOLE_STATUS && (/^(Loop since last status|Goal: |Farm goal|Boss|boss|Monster hunt|DANGER|Dead|Told the|Courier|Delivery received|Stopgap|CRUISE|ATTRIBUTES|RETREAT|Under attack|Bank |ERROR|Cannot|Could not|Hurt and)/.test(String(msg)) || color === "#CF575F" || color === "#E1A951" || color === "#E0A040")))
       console_line(msg);
     return say_game(msg, color);
   };

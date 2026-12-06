@@ -34,7 +34,14 @@ try {
   }
   const { now, d2, call, wait } = AL;
   const say_log = AL.logger("Warrior");
-  const say = (msg, color) => { ev_keep(msg); return say_log(msg, color); };
+  const say = (msg, color) => {
+    ev_keep(msg);
+    // Sean 2026-12-05: the game log shows ~10 short lines and scrolls fast, so status and problem lines (red / amber) also go to the browser console, which can be scrolled and copied
+    if (/^(CRUISE|ATTRIBUTES|RETREAT|DANGER|Dead|Under attack|Stand|ERROR|Cannot|Could not)/.test(String(msg)) || color === "#CF575F" || color === "#E1A951" || color === "#E0A040") {
+      try { console.log("[" + character.name + " " + new Date().toLocaleTimeString() + "] " + msg); } catch (e) {}
+    }
+    return say_log(msg, color);
+  };
   const ev_keep = AL.runtime.ev_keep; // the lines that matter for "why did that happen" are also kept in the game's storage: game_log(get("events")) shows the last 50
 
   // ============================ CONFIG ============================
