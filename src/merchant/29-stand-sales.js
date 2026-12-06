@@ -320,6 +320,10 @@
       }
     } catch (e) {}
     if (S.standtest_next === undefined) S.standtest_next = now() + 60000;
+    try {
+      const r = JSON.parse(get("stand_test") || "null"); // a FAILED result for this number of stands is final until set("stand_retest","1") (2026-12-06: this server has one set of trade slots, extra stands add nothing)
+      if (r && r.ok === false && r.n === stand_items().length) return false;
+    } catch (e) {}
     return stand_items().length >= 2 && !stand_verified() && now() >= S.standtest_next && free_slots() >= 2;
   }
   // Diagnosis only (no trades): which call really opens a different stand? Logs what each way of opening shows.
