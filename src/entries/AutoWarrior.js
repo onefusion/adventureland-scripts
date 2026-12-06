@@ -59,8 +59,8 @@ try {
     BAG_KEEP: [], // item names she always keeps in her bag (besides potions, elixirs and scrolls)
     BAG_KEEP_PREFIXES: C.BAG_KEEP_PREFIXES,
     GEAR_HANDOFF_GRACE_MS: 180000, // gear the Merchant just handed her (to be worn) / the piece she replaced is left alone this long
-    CLEAN_WHEN_FREE_SLOTS: 10, // a courier trip starts for a full bag at this many free slots or fewer ...
-    SELL_MIN_JUNK: 3, // ... when at least this many items wait for the Merchant
+    CLEAN_WHEN_FREE_SLOTS: 20, // a courier trip starts for a full bag at this many free slots or fewer ...
+    SELL_MIN_JUNK: 2, // ... when at least this many items wait for the Merchant
     COURIER_JUNK_EACH: 30,
     // Sean 2026-11-19: the Warrior carries the most spare items, the Priest the fewest: spare items (everything not in his two sets) are handed to the Priest while the Priest has clearly more free slots
     BAG_SHARE: true,

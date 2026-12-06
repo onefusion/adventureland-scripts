@@ -229,7 +229,7 @@
 
     // --- inventory cleaning --------------------------------------------
     CLEAN_ENABLED: true,
-    CLEAN_WHEN_FREE_SLOTS: 10, // start cleaning when this few slots (or fewer) are free
+    CLEAN_WHEN_FREE_SLOTS: 20, // start cleaning when this few slots (or fewer) are free (Sean 2026-12-06: was 10; the courier trip for ANY party member's full bag starts at this many free slots, half a bag)
     JUNK_ITEMS: C.JUNK_ITEMS, // item keys (G.items) - bee-area gear drops that can only be sold
     // Accessories the Merchant compounds (3 identical -> 1 better). Never sold: when the bag fills up they are
     // handed to the Merchant, who banks them. (Without a Merchant they simply stay in the bag.)
@@ -277,7 +277,7 @@
     PACE_TRANSFER_MS: 0, // v5: minimum gap between send_item / send_gold requests. 0 = no waiting (v4 behaviour, they are still sent one at a time); raise it if the server ever answers "throttled"
     RANGER_STATUS_MS: 30 * 60000, // v5: how often the status line (which step used the loop, which timers are running) is logged; set("ranger_status","1") prints it now
     JUNK_SEND_RANGE: 60, // hand the items over once the Merchant is this close
-    SELL_MIN_JUNK: 3, // only make that walk once at least this many junk items are waiting
+    SELL_MIN_JUNK: 2, // only make that walk once at least this many junk items are waiting (Sean 2026-12-06: was 3)
     JUNK_MAX_LEVEL: C.JUNK_MAX_LEVEL, // never touch an item upgraded above this level
     JUNK_ANY_LEVEL: C.JUNK_ANY_LEVEL, // ...except Rings of Joy (Sean 2026-11-18): junk at any level
   };
