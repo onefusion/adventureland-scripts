@@ -87,7 +87,7 @@ AL.config = (function () {
   const prefixes_consumables = ["hpot", "mpot", "elixir"]; // never handed over by any class
   const prefixes_scrolls = ["scroll", "cscroll", "xscroll", "uscroll"]; // the Warrior, the Priest and the Rangers' stackables keep scrolls too
   const junk_any_level = ["vitring", "hpamulet", "hpbelt", "ringsj", "fireblade", "gcape", "mittens", "xmashat", "xmasshoes"]; // Sean 2026-11-23: upgraded Fiery Blades, Grinch Capes, Mittens, Xmas Hats and Xmas Shoes are not worth wearing: sold whatever their level // junk whatever their level (still never a locked one)
-  const junk_max_level = 0; // nothing upgraded above this level is junk
+  const junk_max_level = 99; // Sean 2026-12-06: upgraded junk is sold at ANY level (was 0: upgraded junk-type items clogged every bag and were never sold). Locked items and the handover_support_gear are still kept.
 
   // ---------------------------------------------------- per-script views (the CFG keys keep their v5 names)
   const view = {

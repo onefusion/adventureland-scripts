@@ -51,7 +51,8 @@ const old_potions = (t) => global.SUPER_ON ? t : t.replace(/HP_POTION: "hpotx",/
 const old_sales = (t) => (global.SALES_ON ? t : t.replace(/STAND_SALES_ENABLED: true/, "STAND_SALES_ENABLED: false"));
 // Sean 2026-12-06: the party now farms only the Venom Band materials (hunts, snowman, frog and vampire goals off, three new goals). The older scenarios run with the config as it was; VENOM1 checks the shipped values (global.VENOM_ON).
 const old_focus = (t) => global.VENOM_ON ? t : t.replace(/HUNT_ENABLED: false, \/\/ Sean 2026-12-06[^\n]*/, "HUNT_ENABLED: true,").replace(/GOAL_MAX_DIFFICULTY: 2, \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, "GOAL_MAX_DIFFICULTY: 1,").replace(/FARM_ROTATION: \["poisio"\], \/\/ Sean 2026-12-06[^\n]*\n\s*\/\//, 'FARM_ROTATION: ["poisio", "armadillo", "croc", "porcupine", "arcticbee"],').replace('{ type: "snowman", lose_ms: 30000, enabled: false }', '{ type: "snowman", lose_ms: 30000 }').replace(/(\{ type: "(?:mvampire|frog)", [^}]*?), enabled: false \}/g, "$1 }").replace(/\s*\{ type: "(?:osnake|plantoid|poisio)", session_min: 30, want: \[[^\]]*\] \},/g, "");
-const norm_src = (t) => old_focus(old_sales(old_potions(join_cfg(t)))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
+const old_junk = (t) => global.JUNK_ANY_ON ? t : t.replace(/const junk_max_level = 99; \/\/ Sean 2026-12-06[^\n]*/, "const junk_max_level = 0; // nothing upgraded above this level is junk");
+const norm_src = (t) => old_junk(old_focus(old_sales(old_potions(join_cfg(t))))).replace(/test_mode: { enabled: (?:true|false),/, () => "test_mode: { enabled: " + !!global.TEST_MODE_ON + ",").replace(/REPORT_URL: "[^"]*"/, 'REPORT_URL: ""').replace(/REPORT_TOKEN: "[^"]*"/, 'REPORT_TOKEN: ""').replace("UPGRADE_MAX_LEVEL: 7,", "UPGRADE_MAX_LEVEL: 5,").replace("MLUCK_ENABLED: true,", "MLUCK_ENABLED: false,").replace(/BANK_LAYOUT_PACKS: \{[^}]*\},/, 'BANK_LAYOUT_PACKS: { stack: ["items0"], exchange: ["items1"], upgrade: ["items2"], compound: ["items3", "items4"], excess: ["items5"] },').replace("HUNT_DANGER_TYPES: [],", 'HUNT_DANGER_TYPES: ["greenjr"],'); // (the scenarios were written for the shipped defaults; the live file has Sean's own settings: upgrade cap 7, Merchant's Luck on, surplus selling for real); // the tests never post to the real Google Sheet
 src = (f) => norm_src(_read0(f));
 // Rings of Joy became junk at any level (2026-11-18). Most older scenarios use them as their generic ring, so the base source is put back to the old behaviour here; RJ_NEW (below) switches the new behaviour on for RJ1/RJ2.
 const _src0 = _read0;
@@ -2693,6 +2694,23 @@ T("RJ1 Rings of Joy are junk at any level: Merchant sells a +2 one from the bag 
     const left = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items).filter((x) => x && x.name === "ringsj").length;
     return [[left === 0, "all Rings of Joy sold, whatever the level: " + left + " left"]];
   } finally { global.USE_NEW_RJ = false; }
+});
+T("JA1 upgraded junk is sold at any level: wcap +3 and wbookhs +1 in the bag and the bank are sold, a locked one stays", async (w) => {
+  if (!IS_R5) return skip_r4;
+  global.USE_NEW_RJ = true; global.JUNK_ANY_ON = true;
+  try {
+    w.bank.items0.push({ name: "wcap", level: 3 }, { name: "wbookhs", level: 1 }, { name: "wshoes", level: 2, l: "l" });
+    const m = merchant_char(w, { gold: 50000 }, RC_ON(LAD_OVR));
+    add_item(m, "wbookhs", 1); m.items.filter((x) => x && x.name === "wbookhs").forEach((x) => (x.level = 2));
+    const L = fake_ranger(w); const F = make_char(w, "Dexy2", { x: -110, y: 25 });
+    const send = () => { gear_rep(L, {}); gear_rep(F, {}); };
+    send(); w.clock.every(send, 60000);
+    await w.clock.run(2500);
+    const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items3, m.items).filter((x) => x);
+    const left = all.filter((x) => x.name === "wcap" || x.name === "wbookhs").length;
+    const kept = all.filter((x) => x.name === "wshoes").length;
+    return [[left === 0, "upgraded wcap / wbookhs sold: " + left + " left"], [kept === 1, "the locked wshoes stays: " + kept]];
+  } finally { global.USE_NEW_RJ = false; global.JUNK_ANY_ON = false; }
 });
 T("BW1 Bee Wings are junk: stacks in the bank and the bag are sold whole (never kept for crafting)", async (w) => {
   if (!IS_R5) return skip_r4;
