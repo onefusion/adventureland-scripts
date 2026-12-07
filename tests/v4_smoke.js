@@ -3236,15 +3236,20 @@ T("R4 Merchant stops pinging after committing: lost contact -> fallback", async 
   await w.clock.run(250);
   return [[logged(w, "SexyDexy", /No ping from Goodies/), "liveness loss detected"], [logged(w, "SexyDexy", /handling it myself/), "fallback 2"]];
 });
-T("R5 on winterland: busy -> travel_to_main BEFORE the portal, asks again on main", async (w) => {
+T("R5 on winterland: the Ranger goes to the main map first (portal), then asks the Merchant there", async (w) => {
   const f = fake_merchant(w); merchant_script(w, f, { eta: 90, delay: 0 });
   const r = ranger_char(w, { map: "winterland", x: 300, y: 300, gold: 100000 });
   await w.clock.run(300);
   const asks = msgs(f, "job_request");
-  const ttm = f.inbox.findIndex((m) => m.msg.type === "travel_to_main");
-  const second = f.inbox.findIndex((m, i) => m.msg.type === "job_request" && i > ttm);
-  return [[ttm >= 0, "travel_to_main sent"], [asks.length === 2 && asks[0].map === "winterland" && asks[1].map === "main", "asked on winterland, then on main"],
-    [second > ttm, "the second ask came after travel_to_main"], [r.map === "main", "ended on main"]];
+  return [[asks.length >= 1 && asks.every((a) => a.map === "main"), "asked only on main: " + asks.map((a) => a.map).join(",")], [r.map === "main", "ended on main"]];
+});
+T("R5b already at another map's town spawn: no town() cast (it cannot move him), straight on to the main map", async (w) => {
+  const f = fake_merchant(w); merchant_script(w, f, { eta: 90, delay: 0 });
+  const sp = ((w.G.maps.winterland || {}).spawns || [])[0] || [300, 300];
+  const r = ranger_char(w, { map: "winterland", x: sp[0], y: sp[1], gold: 100000 });
+  let casts = 0; const tw = r.sb.town; r.sb.town = (...a) => { casts++; return tw ? tw.apply(r.sb, a) : Promise.resolve({}); };
+  await w.clock.run(300);
+  return [[casts === 0, "town() casts: " + casts], [r.map === "main", "ended on main"], [logged(w, "SexyDexy", /Could not retreat to town/) === false, "the ladder did not give up"]];
 });
 T("R6 bank full: fallback 3 waits at the safe spot and re-asks every ~30s until served", async (w) => {
   w.bank_full = true;

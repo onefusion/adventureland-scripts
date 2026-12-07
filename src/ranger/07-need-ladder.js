@@ -116,6 +116,9 @@
   }
   async function use_town() {
     const from = { map: character.map, x: character.x, y: character.y };
+    // Sean 2026-12-07: already at this map's town (its spawn, e.g. Desertland): town() cannot move me, it failed three times and the ladder gave up
+    const sp = ((G.maps[character.map] || {}).spawns || [])[0];
+    if (character.map !== CFG.SAFE_SPOT.map && sp && d2(character, { x: sp[0], y: sp[1] }) < 300) return true;
     for (let i = 0; i < 3; i++) {
       await disengage();
       say(
@@ -151,6 +154,11 @@
   // step 1: nearest town on the current map. On main that is the safe spot next to the Merchant's stand.
   // Returns false when he could not get away (then the ladder is abandoned and he goes back to hunting).
   async function retreat_to_town(L) {
+    // Sean 2026-12-07: the Merchant, the vendors and the bank are on the main map: from any other map town() only reaches THAT map's town, so walk on to the portal NPC and take it to main
+    if (character.map !== CFG.SAFE_SPOT.map) {
+      if (!(await use_town())) return false;
+      if (!(await return_to_main())) return false;
+    }
     if (character.map === CFG.SAFE_SPOT.map) {
       if (d2(character, CFG.SAFE_SPOT) > CFG.RETREAT_NEAR_PX) {
         if (!(await use_town())) return false; // away from the fight first
