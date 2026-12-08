@@ -13,6 +13,7 @@
     last_bank_fail: 0,
     last_withdraw_fail: 0,
     last_heal_fail: 0,
+    dump_sent: {}, // "<party job id>:<member>" -> { count, left, names } from a member's dump_sent
     junk_sent: {}, // request id -> number of items the Ranger says he sent
     last_list_try: 0,
     fled_at: 0,

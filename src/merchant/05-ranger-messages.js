@@ -28,6 +28,16 @@
           return;
         case "job_cancel":
           return void on_cancel(m.name, d);
+        case "party_dump": {
+          // the party lead is coming to town: everybody's items go to me (serve_party)
+          if (m.name !== lead_name() && m.name !== CFG.RANGER_NAME && CFG.TRUSTED_NAMES.indexOf(m.name) === -1) return;
+          return void on_request(m.name, Object.assign({}, d, { jtype: "party" }));
+        }
+        case "dump_sent": {
+          const nm = Array.isArray(d.names) ? d.names.slice(0, 42).filter((x) => typeof x === "string" && x.length <= 40) : [];
+          S.dump_sent[String(d.id) + ":" + m.name] = { count: clamp_int(d.count, 0, 42), left: clamp_int(d.left, 0, 200), names: nm };
+          return;
+        }
         case "job_sent":
           S.junk_sent[d.id] = clamp_int(d.count, 0, 42);
           return;

@@ -42,6 +42,7 @@ try {
   // @include ../merchant/07-bank-sort-layout.js
   // @include ../merchant/08-shopping-healing-delivery.js
   // @include ../merchant/09-junk-stacks.js
+  // @include ../merchant/09b-party-pickup.js
   // @include ../merchant/10-compound.js
   // @include ../merchant/11-surplus-copies-sweep.js
   // @include ../merchant/12-stat-scrolls.js
@@ -173,12 +174,13 @@ try {
         if (job) {
           S.cur = job;
           sm(
-            (job.jtype === "restock" ? "Delivering to " : "Collecting from ") +
+            (job.jtype === "restock" ? "Delivering to " : job.jtype === "party" ? "Party pickup for " : "Collecting from ") +
               job.from,
             job_est(job)
           );
           try {
             if (job.jtype === "restock") await serve_request(job);
+            else if (job.jtype === "party") await serve_party(job);
             else await serve_junk(job);
           } finally {
             if (job.jtype !== "restock") S.tidy_next = 0; // he just took a load from a Ranger: tidy the bag as soon as the queue is empty (no waiting for the 10 min timer)
@@ -191,6 +193,15 @@ try {
             }
             S.cur = null;
           }
+          continue;
+        }
+        // Sean 2026-12-08: while the Grinch is live no run at all (bank, shop, rounds): he stays at the stand so he can take the party's inventory and drops at once
+        if (CFG.GRINCH_STAY && grinch_live() && !(stock_low() && now() - S.last_poor > CFG.SHOP_RETRY_MS && now() - S.last_shop_fail > CFG.SHOP_RETRY_MS)) {
+          const mt = SCHED.tasks.find((t) => /^mluck/.test(t.name) && t.due()); // the town Merchant's Luck is for the party: still cast
+          if (mt) { await sched_run(mt, sm); continue; }
+          sm("Grinch is live: staying at the stand");
+          await ensure_stand();
+          await wait(CFG.TICK_MS);
           continue;
         }
         if (now() < S.hold_until) {

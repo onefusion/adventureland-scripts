@@ -142,9 +142,9 @@ var AL = (function () {
   //   gear_report {...}                       hello {jobs:[ids], want_reply}
   //                                           gear_give {...}
   const proto = {
-    TYPES: ["restock", "junk", "stack", "gear"],
+    TYPES: ["restock", "junk", "stack", "gear", "party"],
     // queue order: restock first, then junk/stackables, then gear. FIFO inside a type.
-    PRIORITY: { restock: 0, junk: 1, stack: 1, gear: 2 },
+    PRIORITY: { party: -1, restock: 0, junk: 1, stack: 1, gear: 2 }, // Sean 2026-12-08: the party pickup (everybody is in town waiting) comes before everything
     STATES: [
       "REQUESTED",
       "QUEUED",
@@ -177,6 +177,7 @@ var AL = (function () {
       restock_job: 60, // go, handoff, (shop if needed)       ~30-90s
       junk_job: 70, // go, handoff, sell/bank                  ~30-90s
       stack_job: 70,
+      party_job: 150,
     },
     WALK_S_SAME_MAP_MIN: 5,
     WALK_S_OTHER_MAP: 40, // different map: doors / transporter on top of the walk

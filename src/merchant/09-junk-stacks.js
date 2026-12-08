@@ -235,81 +235,9 @@
     return free_slots() >= need;
   }
 
-  async function serve_junk(req) {
-    await make_space(req.count);
-    if (req.cancelled) return end_job(req, "CANCELLED");
-    // take what fits; the Ranger asks again for the rest
-    const room = free_slots();
-    if (room < 1) {
-      say("Junk pickup refused: no free slot at all", "#CF575F");
-      req.reason = "no_space";
-      return end_job(req, "FAILED");
-    }
-    const cap = Math.min(req.count, room);
-    if (cap < req.count)
-      say(
-        "Only " +
-          room +
-          " free slots: taking " +
-          cap +
-          " of " +
-          req.count +
-          " items now, the rest on the next pickup"
-      );
-    for (const k of Object.keys(stack_names)) delete stack_names[k];
-    for (const n of req.names || [])
-      if (G.items[n] && G.items[n].s && !stack_protected(n))
-        stack_names[n] = true;
-    for (const k of Object.keys(gear_names)) delete gear_names[k];
-    for (const n of req.names || []) {
-      const def = G.items[n];
-      if (
-        def &&
-        !def.s &&
-        !stack_protected(n) &&
-        CFG.KEEP_FOR_COMPOUND.indexOf(n) === -1 &&
-        CFG.JUNK_SELLABLE.indexOf(n) === -1
-      )
-        gear_names[n] = true;
-    }
+  // Sell the received junk to Gabriel, bank keepers and stackables, bank gold above the threshold; ends at the stand (Sean 2026-12-08: shared with the party pickup)
+  async function sort_received() {
     try {
-      await drain_stand("collecting junk");
-      if (req.cancelled) return end_job(req, "CANCELLED");
-      set_state(req, "EN_ROUTE");
-      if (!(await go_to_ranger(req, "collecting junk from " + req.from))) {
-        if (req.cancelled) return end_job(req, "CANCELLED");
-        req.reason = req.fail_reason || "unreachable";
-        return end_job(req, "FAILED");
-      }
-      set_state(req, "ARRIVED");
-      // tell him we are next to him; he sends the items, then a job_sent message with the count
-      const before = received_slots().length;
-      await reply(req.from, { type: "job_ready", id: req.id, cap });
-      set_state(req, "TRANSFERRING");
-      const sent_msg = await call(() =>
-        wait_for(
-          () => S.junk_sent[req.id] !== undefined,
-          CFG.JUNK_RECEIVE_WAIT_MS
-        )
-      );
-      if (!sent_msg.failed) {
-        // message arrived: give the items a moment to land (they are sent one by one)
-        const want = before + S.junk_sent[req.id];
-        await call(() => wait_for(() => received_slots().length >= want, 4000));
-      } else if (received_slots().length <= before) {
-        say("The Ranger never handed over any junk", "#CF575F");
-        req.reason = "nothing_received";
-        return end_job(req, "FAILED");
-      }
-      await wait(500);
-      const have = received_slots().length;
-      await give_pending_gear(req.from); // gear for him rides along at this meeting
-      await give_courier_gear(req);
-      req.result = { got: have };
-      end_job(req, "DONE"); // he is free to go back to work; selling / banking continues here
-      say("Collected " + have + " junk item(s) from " + req.from);
-      if (!have) return;
-
       // sell to Gabriel (skipped when everything received is compound material)
       if (sellable_slots().length) {
         let npc = null;
@@ -416,6 +344,87 @@
       if (needs_bank()) {
         await bank_run(); // ends at the stand
       }
+    } finally {
+      await go_home();
+    }
+  }
+
+  async function serve_junk(req) {
+    await make_space(req.count);
+    if (req.cancelled) return end_job(req, "CANCELLED");
+    // take what fits; the Ranger asks again for the rest
+    const room = free_slots();
+    if (room < 1) {
+      say("Junk pickup refused: no free slot at all", "#CF575F");
+      req.reason = "no_space";
+      return end_job(req, "FAILED");
+    }
+    const cap = Math.min(req.count, room);
+    if (cap < req.count)
+      say(
+        "Only " +
+          room +
+          " free slots: taking " +
+          cap +
+          " of " +
+          req.count +
+          " items now, the rest on the next pickup"
+      );
+    for (const k of Object.keys(stack_names)) delete stack_names[k];
+    for (const n of req.names || [])
+      if (G.items[n] && G.items[n].s && !stack_protected(n))
+        stack_names[n] = true;
+    for (const k of Object.keys(gear_names)) delete gear_names[k];
+    for (const n of req.names || []) {
+      const def = G.items[n];
+      if (
+        def &&
+        !def.s &&
+        !stack_protected(n) &&
+        CFG.KEEP_FOR_COMPOUND.indexOf(n) === -1 &&
+        CFG.JUNK_SELLABLE.indexOf(n) === -1
+      )
+        gear_names[n] = true;
+    }
+    try {
+      await drain_stand("collecting junk");
+      if (req.cancelled) return end_job(req, "CANCELLED");
+      set_state(req, "EN_ROUTE");
+      if (!(await go_to_ranger(req, "collecting junk from " + req.from))) {
+        if (req.cancelled) return end_job(req, "CANCELLED");
+        req.reason = req.fail_reason || "unreachable";
+        return end_job(req, "FAILED");
+      }
+      set_state(req, "ARRIVED");
+      // tell him we are next to him; he sends the items, then a job_sent message with the count
+      const before = received_slots().length;
+      await reply(req.from, { type: "job_ready", id: req.id, cap });
+      set_state(req, "TRANSFERRING");
+      const sent_msg = await call(() =>
+        wait_for(
+          () => S.junk_sent[req.id] !== undefined,
+          CFG.JUNK_RECEIVE_WAIT_MS
+        )
+      );
+      if (!sent_msg.failed) {
+        // message arrived: give the items a moment to land (they are sent one by one)
+        const want = before + S.junk_sent[req.id];
+        await call(() => wait_for(() => received_slots().length >= want, 4000));
+      } else if (received_slots().length <= before) {
+        say("The Ranger never handed over any junk", "#CF575F");
+        req.reason = "nothing_received";
+        return end_job(req, "FAILED");
+      }
+      await wait(500);
+      const have = received_slots().length;
+      await give_pending_gear(req.from); // gear for him rides along at this meeting
+      await give_courier_gear(req);
+      req.result = { got: have };
+      end_job(req, "DONE"); // he is free to go back to work; selling / banking continues here
+      say("Collected " + have + " junk item(s) from " + req.from);
+      if (!have) return;
+
+      await sort_received(); // sell what Gabriel buys, bank keepers and stackables, bank gold
     } finally {
       await go_home();
     }

@@ -186,6 +186,7 @@ try {
         }
         return;
       }
+      if (d.type === "dump_ready" && m.name === CFG.MERCHANT_NAME) { R.dump_give(d); return; } // Sean 2026-12-08: the Merchant takes everything in a group trip
       if (d.type === "courier_collect" && CFG.COURIERS.indexOf(m.name) !== -1) {
         courier_give(m.name, d);
         return;

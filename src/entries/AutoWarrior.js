@@ -251,6 +251,7 @@ try {
       if (LEAD.handle(m)) return;
       const d = AL.parse_job(m, (n) => n === CFG.PARTY_LEADER || n === CFG.MERCHANT_NAME || CFG.COURIERS.indexOf(n) !== -1 || (CFG.BAG_SHARE && n === CFG.BAG_SHARE_TO));
       if (!d) return;
+      if (d.type === "dump_ready" && m.name === CFG.MERCHANT_NAME) { R.dump_give(d); return; } // Sean 2026-12-08: the Merchant takes everything in a group trip
       if (d.type === "courier_collect" && CFG.COURIERS.indexOf(m.name) !== -1) {
         courier_give(m.name, d);
         return;

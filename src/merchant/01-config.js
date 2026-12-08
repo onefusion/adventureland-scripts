@@ -22,6 +22,7 @@
     HP_POTION: "hpotx", // delivery potions: Super HP Potion (Sean 2026-12-05)
     MP_POTION: "mpotx", // Super MP Potion
 
+    GRINCH_STAY: true, // Sean 2026-12-08: while the Grinch is live the Merchant makes no run (bank, shops, rounds) and stays at the stand for the party's inventory and drops (a potion shop run is still allowed when the stock is low)
     STAND_SPOT: { map: "main", x: -115, y: -5 }, // moved here by Sean (main map)
     STAND_SPOT_RADIUS: 40, // smart_move stops ~20px short of its target
 

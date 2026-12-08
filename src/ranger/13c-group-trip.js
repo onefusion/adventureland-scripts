@@ -67,3 +67,52 @@
     R.state_sent_at = 0;
     say("GROUP TRIP over" + (why ? " (" + why + ")" : "") + " - back to the field together", "#5BCB5B");
   }
+  // ---- Sean 2026-12-08: the party pickup. The Merchant drops what he is doing, banks first, comes to the safe spot and takes EVERY member's items (me too) ----
+  // the Merchant asked me for my items: hand over up to cap, say how many are left
+  async function dump_give(d) {
+    const cap = Math.max(1, Math.min(42, Number(d.cap) || 1));
+    const t0 = now();
+    for (;;) {
+      let m = null;
+      try { m = get_player(M); } catch (e) {}
+      if (m && d2(character, m) <= CFG.JUNK_SEND_RANGE) break;
+      if (now() - t0 > 12000) { await AL.send(M, { type: "dump_sent", id: d.id, count: 0, left: handoff_slots().length, names: [] }); return; }
+      await wait(250);
+    }
+    let n = 0;
+    const names = [];
+    for (const i of handoff_slots()) {
+      if (n >= cap) break;
+      const it = character.items[i];
+      if (!it) continue;
+      const name = it.name;
+      const res = await call_paced("transfer", () => send_item(M, i, it.q || 1));
+      const gone = await call(() => wait_for(() => !character.items[i] || character.items[i].name !== name, 3000));
+      if (res.failed || gone.failed) break;
+      n++;
+      if (names.indexOf(name) === -1) names.push(name);
+      await wait(150);
+    }
+    await AL.send(M, { type: "dump_sent", id: d.id, count: n, left: handoff_slots().length, names: names.slice(0, 40) });
+    say("Party pickup: handed " + n + " item(s) to " + M + ", " + handoff_slots().length + " left", "#51D2E1");
+  }
+  // in town (main, safe spot): ask the Merchant, wait until every member has given everything. Returns true when the pickup is done, false = fall back to the old collection
+  async function group_dump(C) {
+    const L0 = {};
+    if (!(await retreat_to_town(L0))) return false; // other maps: town, portal to main, safe spot
+    const id = C.id + "d";
+    const members = [character.name].concat(group_mates().filter((n) => R.levels[n] && now() - R.levels[n].at < 30000)); // only the members that are online
+    R.dump = { id, at: now(), ack: 0, done: null };
+    say("GROUP TRIP: asking " + M + " to come and take everybody's items (he banks first)", "#51D2E1");
+    await AL.send(M, { type: "party_dump", id, members, map: character.map, x: Math.round(character.x), y: Math.round(character.y) });
+    while (alive() && !R.dump.done) {
+      if (!R.dump.ack && now() - R.dump.at > CFG.GROUP_DUMP_ACK_MS) { say("The Merchant did not answer the pickup request - collecting the old way", "#CF575F"); break; }
+      if (now() - R.dump.at > CFG.GROUP_DUMP_MAX_MS) { say("The pickup took too long - going on", "#CF575F"); break; }
+      if (await ladder_tick()) return true; // died
+      await wait(500);
+    }
+    const ok = !!R.dump.done && !R.dump.done.failed;
+    if (ok) say("GROUP TRIP: the Merchant has everybody's items (" + R.dump.done.total + ")", "#5BCB5B");
+    R.dump = null;
+    return ok;
+  }

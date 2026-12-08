@@ -123,7 +123,7 @@
 
   function on_request(from, d) {
     const jt = String(d.jtype || "");
-    if (jt !== "restock" && jt !== "junk" && jt !== "stack") return;
+    if (jt !== "restock" && jt !== "junk" && jt !== "stack" && jt !== "party") return;
     if (S.courier_note && S.courier_note.from === from) S.courier_note = null; // the courier has arrived: the notice is used up
     const dup = S.jobs.find((j) => j.id === d.id);
     if (dup) return void send_status(dup); // the Ranger re-sent it (resume after a reload): just confirm
@@ -159,6 +159,7 @@
       mp: 0,
       count: 0,
       names: [],
+      members: [],
       courier: [],
       cancelled: false,
       reason: "",
@@ -174,7 +175,10 @@
             (roster().indexOf(n) !== -1 || !!support_cfg(n))
         )
         .slice(0, 4);
-    if (jt === "restock") {
+    if (jt === "party") {
+      job.members = (Array.isArray(d.members) ? d.members : [from]).filter((n) => typeof n === "string" && (n === from || roster().indexOf(n) !== -1 || !!support_cfg(n))).slice(0, 5);
+      job.count = job.members.length;
+    } else if (jt === "restock") {
       job.hp = clamp_int(d.hp, 0, CFG.MAX_REQUEST);
       job.mp = clamp_int(d.mp, 0, CFG.MAX_REQUEST);
       if (!job.hp && !job.mp) return;
@@ -202,6 +206,8 @@
         " (" +
         (jt === "restock"
           ? job.hp + " HP / " + job.mp + " MP"
+          : jt === "party"
+          ? job.members.join(", ")
           : job.count + " item(s)") +
         "), ETA " +
         eta_for(job) +

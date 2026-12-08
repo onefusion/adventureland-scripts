@@ -320,6 +320,36 @@ AL.runtime = (function () {
       say("Gave the courier " + to + " " + items + " item(s) and " + gold + " gold", "#51D2E1");
       await call(() => send_cm(to, { type: "courier_collected", id: d.id, items, gold }));
     };
+    // Sean 2026-12-08 (group trip): the Merchant is next to the party and asks for my items: hand over up to cap, say how many are left (he asks again until none are)
+    R.dump_give = async function (d) {
+      const M = CFG.MERCHANT_NAME;
+      const cap = Math.max(1, Math.min(42, Math.floor(Number(d.cap) || 1)));
+      const t0 = now();
+      for (;;) {
+        let m = null;
+        try { m = get_player(M); } catch (e) {}
+        if (m && d2(character, m) <= 250) break;
+        if (now() - t0 > 12000) { call(() => send_cm(M, { type: "dump_sent", id: d.id, count: 0, left: R.handoff_slots().length, names: [] })); return; }
+        await wait(250);
+      }
+      let n = 0;
+      const names = [];
+      for (const i of R.handoff_slots()) {
+        if (n >= cap) break;
+        const it = character.items[i];
+        if (!it) continue;
+        const name = it.name;
+        const res = await call(() => send_item(M, i, it.q || 1));
+        const gone = await call(() => wait_for(() => !character.items[i] || character.items[i].name !== name, 3000));
+        if (res.failed || gone.failed) break;
+        n++;
+        if (names.indexOf(name) === -1) names.push(name);
+        await wait(300);
+      }
+      const left = R.handoff_slots().length;
+      say("Party pickup: gave " + n + " item(s) to " + M + ", " + left + " left", "#51D2E1");
+      await call(() => send_cm(M, { type: "dump_sent", id: d.id, count: n, left, names: names.slice(0, 40) }));
+    };
     // Sean 2026-11-20: every item looted is counted (since the script started) and sent to the Merchant in the gear report (he filters the Christmas items and reports the rest hourly)
     const drops = {};
     R.drops_out = function () {

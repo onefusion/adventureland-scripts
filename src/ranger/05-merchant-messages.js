@@ -199,6 +199,14 @@
           });
         return;
       }
+      // Sean 2026-12-08: the party pickup (group trip): the Merchant takes everybody's items
+      if (d.type === "dump_ready") { dump_give(d); return; }
+      if (d.type === "dump_done") { if (R.dump && R.dump.id === d.id) R.dump.done = { at: now(), failed: !!d.failed, total: Number(d.total) || 0 }; return; }
+      if (R.dump && R.dump.id === d.id) {
+        if (d.type === "job_status") R.dump.ack = now();
+        else if (d.type === "job_failed") R.dump.done = { at: now(), failed: true, total: 0, why: String(d.reason || "failed") };
+        return;
+      }
       const j = ladder_job(d.id);
       if (!j) return;
       j.last_seen = now();

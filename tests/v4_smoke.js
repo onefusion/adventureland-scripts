@@ -3785,6 +3785,21 @@ T("GRP3 group trip hold: the Warrior pulls and uses Agitate / War Cry only when 
   return [[/CFG\.PULL && !R\.hold_on\(\)/.test(W) && /CFG\.AGITATE && !R\.hold_on\(\)/.test(W) && /CFG\.WARCRY && !R\.hold_on\(\)/.test(W), "Warrior: no pull, Agitate or War Cry while holding"],
     [/R\.hold_on\(\) && !R\.engaged\(target0\)/.test(P), "Priest: only engaged monsters while holding"], [/hold: !!\(R\.group && R\.group\.phase === "hold"\)/.test(R), "the leader's party_state carries hold"]];
 });
+T("GRP4 group trip pickup: the Merchant banks first and takes ALL the items of the Ranger and the Priest himself; nobody keeps junk", async (w) => {
+  if (!IS_R5 || !process.env.PRIEST_FILE) return skip_r4;
+  global.GROUP_ON = true;
+  try {
+    const M = COUR_MERCH(w);
+    const L = party_ranger(w, "SexyDexy", { support: true }, [["hpot1", 30], ["mpot1", 30]]);
+    for (let i = 0; i < 5; i++) add_item(L, "wcap", 1);
+    const P = priest_char(w, { x: 380, y: 1066 }); add_item(P, "hpot1", 12); add_item(P, "mpot1", 12);
+    for (let i = 0; i < 9; i++) add_item(P, "wcap", 1);
+    await w.clock.run(2400);
+    const cnt = (c) => c.items.filter((i) => i && i.name === "wcap").length;
+    return [[logged(w, "Goodies", /PARTY PICKUP for SexyDexy/), "the Merchant started the party pickup"], [logged(w, "Goodies", /SexyHexy gave 9 item/), "the Priest handed over all 9"],
+      [logged(w, "Goodies", /SexyDexy gave 5 item/), "the Ranger handed over his 5"], [cnt(P) === 0 && cnt(L) === 0, "junk left on the Priest / Ranger: " + cnt(P) + "/" + cnt(L)], [logged(w, "SexyDexy", /GROUP TRIP over/), "trip over after the pickup"]];
+  } finally { global.GROUP_ON = false; }
+});
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");

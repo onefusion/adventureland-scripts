@@ -442,7 +442,12 @@
     const state_timer = is_leader() ? setInterval(() => alive() && send_party_state(), CFG.STATE_EVERY_MS) : null;
     try {
       C.phase = "collect";
-      await courier_collect(C);
+      let dumped = false;
+      if (R.group && CFG.GROUP_DUMP) {
+        courier_size(C);
+        dumped = await group_dump(C); // Sean 2026-12-08: the Merchant takes everybody's items himself
+      }
+      if (!dumped) await courier_collect(C);
       courier_size(C);
       // v5: tell the Merchant before leaving the field what the party needs, so potions and hands are ready when the courier arrives
       try {
