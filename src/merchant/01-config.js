@@ -230,7 +230,7 @@
     BAG_TIDY_EVERY_MS: 600000,
     SURPLUS_COPIES: true,
     KEEP_BEST_COPIES: {
-      sweaterhs: 3,
+      sweaterhs: 0, // Sean 2026-12-07: Super Sweaters are junk again: every copy is sold, whatever its level (the bank has 10+)
       xmassweater: 3,
       gcape: 0, // Sean 2026-11-23: none of these is worth keeping any more: every copy is sold, whatever its level
       xmashat: 0, // Sean 2026-11-23: none of these is worth keeping any more: every copy is sold, whatever its level
@@ -307,7 +307,7 @@
     UPGRADE_NPC: "newupgrade",
     UPGRADE_PACKS: C.UPGRADE_PACKS,
     SUPPORT_UPGRADE_ANY: true, // (Sean 2026-11-18) the upgrade round matches ANY upgradable item against what the Warrior and the Priest wear too (not only SUPPORT_UPGRADE_NAMES); false = only the names below
-    SUPPORT_UPGRADE_NAMES: ["sweaterhs", "xmassweater", "xmaspants"], // v5 (Sean 2026-11-18): Super Sweater / Xmas Sweater / Xmas Pants ("Winter Pants") are no longer junk: stop-gap chests and legs for the Warrior (and Priest) until Heavy Armor / Rugged Coat turn up. The upgrade round also upgrades these (up to UPGRADE_MAX_LEVEL, same two-copies and scroll rules as for the Rangers) when the piece would beat what a support character wears
+    SUPPORT_UPGRADE_NAMES: ["xmassweater", "xmaspants"], // v5 (Sean 2026-11-18): Super Sweater / Xmas Sweater / Xmas Pants ("Winter Pants") are no longer junk: stop-gap chests and legs for the Warrior (and Priest) until Heavy Armor / Rugged Coat turn up. The upgrade round also upgrades these (up to UPGRADE_MAX_LEVEL, same two-copies and scroll rules as for the Rangers) when the piece would beat what a support character wears
     UPGRADE_MAX_ITEMS: 4, // items taken out of the bank per round
     UPGRADE_EVERY_MS: 600000,
     UPGRADE_PAUSE_MIN_ATTEMPTS: 30,

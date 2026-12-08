@@ -2746,7 +2746,7 @@ T("SB1 Snowballs are junk: stacks in the bank and the bag are sold whole", async
     return [[left === 0, "all Snowballs sold: " + left + " left"]];
   } finally { global.USE_NEW_RJ = false; }
 });
-T("KB1 Super Sweaters: only the 3 best (+4) are kept, the other 11 are sold; same for the Xmas Sweaters (3 best), even though the bank has room", async (w) => {
+T("KB1 Super Sweaters: every copy is sold (Sean 2026-12-07: junk again); the Xmas Sweaters keep the 3 best; same for the Xmas Sweaters (3 best), even though the bank has room", async (w) => {
   if (!IS_R5) return skip_r4;
   global.USE_NEW_RJ = true;
   try {
@@ -2766,7 +2766,7 @@ T("KB1 Super Sweaters: only the 3 best (+4) are kept, the other 11 are sold; sam
     const all = [].concat(w.bank.items0, w.bank.items1, w.bank.items2, w.bank.items3, w.bank.items4, w.bank.items5, m.items).filter((x) => x && x.name === "sweaterhs");
     const lv = all.map((x) => x.level || 0).sort().join(",");
     const xm = [].concat(w.bank.items0, w.bank.items1, w.bank.items2, w.bank.items3, w.bank.items4, w.bank.items5, m.items).filter((x) => x && x.name === "xmassweater").map((x) => x.level || 0).sort().join(",");
-    return [[all.length === 3 && all.every((x) => (x.level || 0) === 4), "Super Sweaters left: " + all.length + " at levels " + lv], [xm === "2,2,3", "Xmas Sweaters left (the 3 best): " + xm],
+    return [[all.length === 0, "Super Sweaters left: " + all.length + " at levels " + lv], [xm === "2,2,3", "Xmas Sweaters left (the 3 best): " + xm],
       ...["gcape", "xmashat", "xmasshoes"].map((n) => { const l = [].concat(w.bank.items0, w.bank.items1, w.bank.items2, w.bank.items3, w.bank.items4, w.bank.items5, m.items).filter((x) => x && x.name === n).map((x) => x.level || 0).sort().join(","); return [l === { gcape: "", xmashat: "", xmasshoes: "" }[n], n + " left: " + l]; })];
   } finally { global.USE_NEW_RJ = false; }
 });
