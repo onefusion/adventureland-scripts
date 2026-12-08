@@ -107,7 +107,7 @@ AL.goo = (function () {
       try { (r.transport || G0.transport)(NPC.to, NPC.spawn); } catch (e) { log("transport failed: " + e.message, "#CF575F"); }
       if (Date.now() - leaving > 40000) { try { parent.socket.emit("leave"); } catch (e) {} }
     }
-    let tries = 0, last_try = 0, last_sig = "", last_log = 0, was_inside = false, was_live = false;
+    let tries = 0, last_try = 0, last_sig = "", last_log = 0, was_inside = false, was_live = false, over_since = 0;
     const manual = () => { try { return String(get("goo_go") || ""); } catch (e) { return ""; } };
     function join_tick() {
       if (!alive()) return;
@@ -127,10 +127,20 @@ AL.goo = (function () {
       } catch (e) {}
       if (st.live !== was_live) { was_live = st.live; log(st.live ? "Goo Brawl looks LIVE (" + st.why + ")" : "Goo Brawl no longer live"); if (st.live) tries = 0; }
       if (inside()) {
-        if (!was_inside) { was_inside = true; log("inside the Goo Brawl map at (" + Math.round(character.x) + "," + Math.round(character.y) + ")"); }
+        if (!was_inside) { was_inside = true; over_since = 0; log("inside the Goo Brawl map at (" + Math.round(character.x) + "," + Math.round(character.y) + ")"); }
+        // Sean 2026-12-07: the server says the event is over (not live any more): do not wait for the map to be empty of every last monster, leave after a short grace
+        if (m !== "1" && !st.live) {
+          if (!over_since) over_since = Date.now();
+          if (Date.now() - over_since > 90000) leave_now("the event is over (the schedule no longer lists it as live)");
+        } else over_since = 0;
         return;
       }
-      if (was_inside) { was_inside = false; log("left the Goo Brawl map, now in " + character.map); }
+      if (was_inside) {
+        was_inside = false;
+        log("left the Goo Brawl map, now in " + character.map);
+        // Sean 2026-12-07: the island's portal drops us at a spawn in the north of main: go on to the main town (town() has no cooldown) so nobody stands idle there
+        if (character.map === "main") setTimeout(() => { try { if (alive() && character.map === "main") { log("back on main: town()"); (G0.__goo_real && G0.__goo_real.town ? G0.__goo_real.town : G0.town)(); } } catch (e) {} }, 3000);
+      }
       if (!st.live || tries >= 40 || Date.now() - last_try < 20000 || Date.now() < no_join_until) return;
       if (character.rip || character.hp < character.max_hp * 0.5) return;
       last_try = Date.now();
@@ -152,13 +162,17 @@ AL.goo = (function () {
           const party = (parent.party_list || []).map((n) => { const p = parent.entities[n] || (n === character.name ? character : null); return n + ":" + (p ? Math.round(100 * p.hp / p.max_hp) + "%" + (p.rip ? " DEAD" : "") : "?"); }).join(" ");
           log("(" + Math.round(character.x) + "," + Math.round(character.y) + ") hp " + Math.round(100 * character.hp / character.max_hp) + "% mp " + character.mp + " | " + (Object.keys(by).map((k) => k + " x" + by[k].n + " near " + by[k].near + " hp " + Math.round(by[k].hp)).join(" | ") || "no monsters") + " | " + party);
         }
+        // Sean 2026-12-07: leftovers that are not goos (or stragglers nobody can reach) must not keep the party on the island: no goo of any kind for 60 s = over
+        if (!mons.some((m) => ORDER.indexOf(m.mtype) !== -1)) {
+          if (!empty_since) empty_since = Date.now();
+          if (Date.now() - empty_since > 60000) { leave_now("no goo in view for 60 s, the event looks over"); return; }
+        } else empty_since = 0;
         const t = pick_target(mons);
         if (!t) {
           if (!empty_since) empty_since = Date.now();
           if (Date.now() - empty_since > 60000) leave_now("no monster in view for 60 s, the event looks over");
           return;
         }
-        empty_since = 0;
         const range = character.range || 40;
         if (t.dist > range - 5 && cls !== "priest") {
           // walk to a point just inside attack range, on the line to the target
