@@ -571,7 +571,7 @@ try {
       warn_potions();
       if (LEAD.held()) return; // Hold from the lead: no fight, no follow (drinking still runs)
       if (await boar_check()) return;
-      if (now() < S.retreat_until) { if (!town_step()) follow_step(); return; }
+      if (now() < S.retreat_until && !R.grinch_live()) { if (!town_step()) follow_step(); return; }
       if (R.town_bound()) { follow_step(); return; } // Sean 2026-12-05: on the way back to town / to the Grinch: just run
       const wig = wiggle_step();
       const busy_fight = await tank();

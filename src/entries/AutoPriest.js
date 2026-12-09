@@ -400,7 +400,7 @@ try {
       warn_potions();
       if (LEAD.held()) return; // Hold from the lead: no fight, no follow (drinking still runs)
       if (await boar_check()) return;
-      if (now() < S.retreat_until) { if (!town_step()) follow_step(); return; }
+      if (now() < S.retreat_until && !R.grinch_live()) { if (!town_step()) follow_step(); return; }
       const wig = wiggle_step();
       await support();
       if (!wig) follow_step();

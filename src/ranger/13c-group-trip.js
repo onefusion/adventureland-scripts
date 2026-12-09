@@ -32,6 +32,7 @@
     if (!g) return;
     if (character.rip) return group_end("the leader died");
     if (g.phase !== "hold") return;
+    if (grinch_seen()) { g.since = now(); return; } // Sean 2026-12-09: the Grinch is up: the party fights him (no hold), the trip waits until he is gone
     const waiting = group_uncalm();
     const late = now() - g.since >= CFG.GROUP_HOLD_MAX_MS;
     if (waiting.length && !late) {
@@ -109,6 +110,7 @@
       if (!R.dump.ack && now() - R.dump.at > CFG.GROUP_DUMP_ACK_MS) { say("The Merchant did not answer the pickup request - collecting the old way", "#CF575F"); break; }
       if (now() - R.dump.at > CFG.GROUP_DUMP_MAX_MS) { say("The pickup took too long - going on", "#CF575F"); break; }
       if (await ladder_tick()) return true; // died
+      if (grinch_seen()) { await fight(); continue; } // Sean 2026-12-09: waiting for the Merchant while the Grinch is up: shoot him
       await wait(500);
     }
     const ok = !!R.dump.done && !R.dump.done.failed;

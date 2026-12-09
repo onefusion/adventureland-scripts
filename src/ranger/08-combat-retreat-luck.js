@@ -522,6 +522,9 @@
     return !g.hold;
   }
   function pick_target() {
+    // Sean 2026-12-09: the Grinch in view is the target before anything else (group hold, trip, retreat: all step aside)
+    const gr = Object.values(parent.entities || {}).find((e) => e && e.type === "monster" && e.mtype === "grinch" && !e.dead && !e.rip && e.visible !== false);
+    if (gr) { R.lock = gr.id; return gr; }
     const fe = focus_entity();
     // Sean 2026-12-05: whoever is attacked makes killing that monster the task (the Grinch fight keeps the Grinch)
     let hit = grinch_fight() ? [] : attackers_now();
@@ -596,7 +599,7 @@
             me: character.name, tank: CFG.TANK_NAME, courage: SAFETY.courage_of(character, false), mcourage: SAFETY.courage_of(character, true),
           });
     let res, five, three;
-    if (R.group) { // Sean 2026-12-06: group trip: normal attacks only, a 3shot / 5shot / piercing shot could wake up new monsters
+    if (R.group && !grinch_seen()) { // Sean 2026-12-06: group trip: normal attacks only, a 3shot / 5shot / piercing shot could wake up new monsters
       res = await call(() => attack(target));
       if (!res.failed) reduce_cooldown("attack", (character.ping || 0) * 0.95);
       return;

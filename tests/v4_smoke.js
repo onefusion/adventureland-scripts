@@ -3785,6 +3785,12 @@ T("GRP3 group trip hold: the Warrior pulls and uses Agitate / War Cry only when 
   return [[/CFG\.PULL && !R\.hold_on\(\)/.test(W) && /CFG\.AGITATE && !R\.hold_on\(\)/.test(W) && /CFG\.WARCRY && !R\.hold_on\(\)/.test(W), "Warrior: no pull, Agitate or War Cry while holding"],
     [/R\.hold_on\(\) && !R\.engaged\(target0\)/.test(P), "Priest: only engaged monsters while holding"], [/hold: !!\(R\.group && R\.group\.phase === "hold"\)/.test(R), "the leader's party_state carries hold"]];
 });
+T("GRG1 Grinch in view: hold, retreat and group-trip rules step aside, the Ranger targets him first, the pickup wait shoots him", async (w) => {
+  const W = _read0("AutoWarrior v5.js"), P = _read0("AutoPriest v4.js"), R = _read0("AutoRanger v4.js");
+  return [[/now\(\) < S\.retreat_until && !R\.grinch_live\(\)/.test(W) && /now\(\) < S\.retreat_until && !R\.grinch_live\(\)/.test(P), "Warrior / Priest fight through the retreat"],
+    [/return !R\.grinch_live\(\) && !!\(/.test(_read0("AL Lib v2.js")), "no hold while he is up"], [/Sean 2026-12-09: the Grinch in view is the target before anything else/.test(R), "Ranger pick_target: Grinch first"],
+    [/if \(grinch_seen\(\)\) \{ await fight\(\); continue; \}/.test(R), "pickup wait shoots him"]];
+});
 T("GRP4 group trip pickup: the Merchant banks first and takes ALL the items of the Ranger and the Priest himself; nobody keeps junk", async (w) => {
   if (!IS_R5 || !process.env.PRIEST_FILE) return skip_r4;
   global.GROUP_ON = true;

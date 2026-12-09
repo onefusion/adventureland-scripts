@@ -111,7 +111,7 @@
   // Sean 2026-12-05: somebody in the party is attacked: kill that monster first (the steps above, all runs to town or away, come before this; so does the run to the Grinch)
   step_add({ name: "defend", kind: "gate_wait", due: () => fight_back_due(), run: () => fight_back_step() });
   // Sean 2026-12-06: group trip, hold phase: nobody is attacked (the step above did not run): stand still and wait for the others
-  step_add({ name: "grouphold", kind: "gate_wait", due: () => !!R.group && R.group.phase === "hold", run: async () => true });
+  step_add({ name: "grouphold", kind: "gate_wait", due: () => !!R.group && R.group.phase === "hold" && !grinch_seen(), run: async () => true });
   step_add({ name: "luck", kind: "gate", due: () => luck_due(), run: async () => { await luck_stop(); return true; } });
   step_add({ name: "escort", kind: "gate", due: () => escort_due(), run: async () => { await escort_step(); return true; } });
   step_add({ name: "follower", kind: "gate_wait", due: () => is_follower(), run: () => follower_step() });

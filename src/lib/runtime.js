@@ -232,8 +232,12 @@ AL.runtime = (function () {
       return R.attackers(700).length === 0;
     };
     // true while the leader asks everybody to hold: fight only what is already on the party, pull nothing, no area skills
+    // Sean 2026-12-09: the Grinch is in view: every hold / retreat / group-trip rule steps aside, the whole party fights him
+    R.grinch_live = function () {
+      return Object.values(parent.entities || {}).some((e) => e && e.type === "monster" && e.mtype === "grinch" && !e.dead && !e.rip && e.visible !== false);
+    };
     R.hold_on = function () {
-      return !!(S.leader && now() - S.leader.at < CFG.STATE_STALE_MS && S.leader.hold);
+      return !R.grinch_live() && !!(S.leader && now() - S.leader.at < CFG.STATE_STALE_MS && S.leader.hold);
     };
     // true = the leader is running back to town, or to the Grinch's post and I am not there yet: run, fight nothing on the way
     R.town_bound = function () {
