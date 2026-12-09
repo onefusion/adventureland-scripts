@@ -59,6 +59,7 @@
     FARM_RADIUS: 100, // idle farther than this from FARM_SPOT -> walk back
     // --- who to attack -------------------------------------------------
     PRIORITY_TYPES: [], // monster types attacked first whenever visible on screen, whatever their difficulty
+    NO_MULTISHOT_TYPES: ["fireroamer"], // Sean 2026-12-09: Fire Spirits: no 5-shot, no 3-shot (single shots only)
     MAX_DIFFICULTY: 2, // Sean 2026-12-06: was 1 - the trio (4k attack, 6k heals, 22k HP) handles red monsters; (v5: 1 for the Mansion Rats; bees are easy anyway) (scorpions need 1)   the game's HP-bar colour: 0 = easy (green), 1 = medium (orange), 2 = hard (red)
     DEATH_RETREAT: true, // Sean 2026-11-20: a party member dies on the base farm (the Porcupines wiped the party: the Warrior died and the others kept fighting) -> everybody leaves for town at once, and that monster is skipped by the farm rotation for DEATH_AVOID_MS
     KIT_WAIT_MS: 600000, // Sean 2026-11-20: the Warrior reports he has no Basher: the group waits in town (next to the Merchant) this long at most for the Merchant to bring one

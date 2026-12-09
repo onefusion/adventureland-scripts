@@ -3791,6 +3791,10 @@ T("GRG1 Grinch in view: hold, retreat and group-trip rules step aside, the Range
     [/return !R\.grinch_live\(\) && !!\(/.test(_read0("AL Lib v2.js")), "no hold while he is up"], [/Sean 2026-12-09: the Grinch in view is the target before anything else/.test(R), "Ranger pick_target: Grinch first"],
     [/if \(grinch_seen\(\)\) \{ await fight\(\); continue; \}/.test(R), "pickup wait shoots him"]];
 });
+T("NMS1 no 5-shot / 3-shot on Fire Spirits: the volley is off for NO_MULTISHOT_TYPES", async (w) => {
+  const R = _read0("AutoRanger v4.js");
+  return [[/NO_MULTISHOT_TYPES: \["fireroamer"\]/.test(R), "Fire Spirit listed"], [/trial \|\| CFG\.NO_MULTISHOT_TYPES\.indexOf\(target\.mtype\) !== -1/.test(R), "volley returns null for them"]];
+});
 T("GRP4 group trip pickup: the Merchant banks first and takes ALL the items of the Ranger and the Priest himself; nobody keeps junk", async (w) => {
   if (!IS_R5 || !process.env.PRIEST_FILE) return skip_r4;
   global.GROUP_ON = true;

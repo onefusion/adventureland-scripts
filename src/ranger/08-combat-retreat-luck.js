@@ -590,8 +590,9 @@
     // whose survivors (the ones nobody else holds) would put more monsters on me than my courage. The Try monster trial stays single-target.
     const pool = in_range.concat(attackers_now().filter((m) => is_in_range(m) && in_range.indexOf(m) === -1));
     const trial = !!(R.force && R.force.trial && target.mtype === R.force.type);
+    // Sean 2026-12-09: no 5-shot / 3-shot on these (Fire Spirits): the volley is off, he shoots them one at a time
     const volley = (skill, n) =>
-      trial
+      trial || CFG.NO_MULTISHOT_TYPES.indexOf(target.mtype) !== -1
         ? null
         : AL.engage.volley({
             main: target, candidates: pool, n, entities: parent.entities, monsters: G.monsters,
