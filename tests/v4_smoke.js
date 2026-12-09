@@ -3800,6 +3800,12 @@ T("GRP4 group trip pickup: the Merchant banks first and takes ALL the items of t
       [logged(w, "Goodies", /SexyDexy gave 5 item/), "the Ranger handed over his 5"], [cnt(P) === 0 && cnt(L) === 0, "junk left on the Priest / Ranger: " + cnt(P) + "/" + cnt(L)], [logged(w, "SexyDexy", /GROUP TRIP over/), "trip over after the pickup"]];
   } finally { global.GROUP_ON = false; }
 });
+T("BKW1 bank watchdog: a Ranger that sits in the bank map for more than 10 s without a bank visit walks out to the main town", async (w) => {
+  if (!IS_R5) return skip_r4;
+  const r = ranger_char(w, { map: "bank", x: 0, y: 0, gold: 100000 }, [["hpot1", 250], ["mpot1", 250]]);
+  await w.clock.run(60);
+  return [[logged(w, "SexyDexy", /Still in the bank map/), "the watchdog noticed"], [r.map === "main", "ended on main, not in the bank: " + r.map]];
+});
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");

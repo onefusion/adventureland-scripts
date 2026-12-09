@@ -95,6 +95,7 @@
     COURIER_JUNK_EACH: 30, // junk items each other Ranger / the Warrior / the Priest gives the courier per trip (limited by the courier's free slots; was 12)
     COURIER_GOLD_KEEP: 5000, // the others give the courier gold above this, so it can pay the Merchant
     GROUP_TRIP: true, // Sean 2026-12-06: no more solo junk / potion runs: when anybody needs the Merchant the WHOLE party goes together. First everybody holds (no new pulls, the Ranger shoots normal attacks only, no 3shot / 5shot) until nobody is under attack, then all go to town, the Ranger does the Merchant trip with the others standing by, and all come back together
+    BANK_LEAVE_MS: 10000, // Sean 2026-12-08: in the bank map this long without a bank visit running: walk out to the main town (watchdog)
     GROUP_DUMP: true, // Sean 2026-12-08: in a group trip EVERY member hands ALL his items straight to the Merchant (he drops what he is doing, banks first, meets the party at the safe spot); nobody leaves town until all are done. false = the old way (the Ranger collects a share from each member)
     GROUP_DUMP_MAX_MS: 420000, // wait this long for the pickup, then fall back to the old collection
     GROUP_DUMP_ACK_MS: 90000, // the Merchant must confirm the pickup request within this long, else the old collection
@@ -179,12 +180,9 @@
       { type: "plantoid", session_min: 30, want: ["verdantcore"] },
       { type: "poisio", session_min: 30, want: ["poison"] }, // Sean 2026-11-23 17:48: the party clears both Froggies in under 10 minutes, so 10 minutes in every hour (was 60 of every 360)
       // // Dracul, Cave of Darkness: respawns every ~18 min
-      {
-        type: "fireroamer",
-        session_min: 60,
-        want: ["orbofdex"],
-        enabled: false,
-      }, // Fire Spirits, desertland: Orb of Dexterity 0.07% - a very long haul, switched off
+      // Sean 2026-12-08: the base farm never got a turn (a goal is always running), so Fire Spirits and Boo Boos are goals now, in the same rotation (longest ago first)
+      { type: "fireroamer", session_min: 20, want: ["orbofdex", "essenceoffire"] }, // Fire Spirits, desertland: Orb of Dexterity 0.07%, Essence of Fire 1.6%
+      { type: "booboo", session_min: 20, want: ["essenceofether", "ectoplasm"] }, // Boo Boos, spookytown: Essence of Ether 0.5%, Ectoplasm
     ],
     // --- boss events: the whole party drops what it is doing and goes after a server boss while it is up ---
     // The game publishes live bosses in parent.S[type] = {live, hp, max_hp, map, x, y}; he teleports, so the position is chased.

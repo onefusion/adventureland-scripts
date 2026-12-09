@@ -524,7 +524,10 @@
   function pick_target() {
     const fe = focus_entity();
     // Sean 2026-12-05: whoever is attacked makes killing that monster the task (the Grinch fight keeps the Grinch)
-    const hit = grinch_fight() ? [] : attackers_now();
+    let hit = grinch_fight() ? [] : attackers_now();
+    // Sean 2026-12-08: on a goal the target is the goal monster (the Snake Fangs drop from the few Orange Snakes among the many green Snakes): easy monsters that are only
+    // hitting the party do not pull the Ranger off it, as long as he is healthy and a goal monster is in view (the Warrior and the Priest take care of them)
+    if (hit.length && R.goal && !R.boss && character.hp / character.max_hp > 0.5 && hit.every((e) => !is_goal_monster(e) && difficulty_of(e) === 0) && priority_targets().some((e) => is_goal_monster(e) && is_in_range(e))) hit = [];
     if (hit.length) {
       let pick = null;
       const fp = CFG.FEAR_AWARE && CFG.FEAR_RELIEF_TARGET ? fear_now() : null;

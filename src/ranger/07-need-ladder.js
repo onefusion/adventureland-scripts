@@ -571,6 +571,15 @@
   // One visit to the bank: optionally withdraw gold, optionally store keepers + stackables.
   // Sets L.bank_full when something could not be stored and the bag is still full.
   async function bank_visit(L, opts) {
+    R.bank_busy = true; // the bank watchdog (13d) leaves him alone while a visit runs
+    try {
+      return await bank_visit_core(L, opts);
+    } finally {
+      R.bank_busy = false;
+      R.bank_since = 0;
+    }
+  }
+  async function bank_visit_core(L, opts) {
     const r = await travel("bank", 90000, "bank");
     if (r.failed || character.map !== "bank") {
       say("Could not reach the bank: " + (r.reason || "wrong map"), "#CF575F");
