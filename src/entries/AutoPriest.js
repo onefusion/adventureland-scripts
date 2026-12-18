@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots || !AL.cruise) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots || !AL.cruise || !AL.mistletoe) {
     game_log("[Priest] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Priest"), slot: AL.config.for_script("Priest").SELF_CODE_SLOT, restart: AutoPriestV5 }), 60000);
     return;
@@ -398,6 +398,7 @@ try {
       S.died_at = 0;
       await drink();
       warn_potions();
+      if (AL.mistletoe.on() && (await AL.mistletoe.step({ say, travel: mover.travel, alive, merchant: false }))) return; // Sean 2026-12-18: mistletoe focus, only the Grinch event overrides it
       if (LEAD.held()) return; // Hold from the lead: no fight, no follow (drinking still runs)
       if (await boar_check()) return;
       if (now() < S.retreat_until && !R.grinch_live()) { if (!town_step()) follow_step(); return; }

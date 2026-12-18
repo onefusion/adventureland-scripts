@@ -13,6 +13,7 @@
 // @include attrs.js
 // @include protect.js
 // @include pots.js
+// @include mistletoe.js
 // @include cruise.js
 // @include testmode.js
 

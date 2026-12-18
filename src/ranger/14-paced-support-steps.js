@@ -82,6 +82,8 @@
   const STEPS = [];
   const step_add = (s) => (s.n = 0, s.ms = 0, s.err = 0, STEPS.push(s), s);
   step_add({ name: "survive", kind: "gate", run: () => survive() });
+  // Sean 2026-12-18: mistletoe focus - every character works through the mistletoes (bank -> Faith -> sell rewards); only the Grinch event overrides it (lib/mistletoe.js)
+  step_add({ name: "mistletoe", kind: "gate", due: () => AL.mistletoe.on(), run: () => AL.mistletoe.step({ say, travel, alive, merchant: false }) });
   // v5: a dangerous roamer (Green Jr.) close to ANY Ranger: run to town (and from another map's town back to the main map)
   step_add({ name: "boar", kind: "gate", due: () => boar_due(), run: () => boar_step() });
   step_add({ name: "retreat", kind: "gate", due: () => !!R.retreat_go, run: () => retreat_step() });

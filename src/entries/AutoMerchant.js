@@ -23,7 +23,7 @@ try {
   const GEN = AL.new_generation();
   const alive = () => AL.is_current(GEN);
   // Sean 2026-12-05: test mode (lib/testmode.js, switched in config.js) replaces the whole script below
-  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots) {
+  if (!AL.testmode || !AL.engage || !AL.attrs || !AL.protect || !AL.pots || !AL.mistletoe) {
     game_log("[Merchant] the cached library is older than this script - reloading in 60 s", "#CF575F");
     setTimeout(() => alive() && AL.reengage({ say: AL.logger("Merchant"), slot: AL.config.for_script("Merchant").SELF_CODE_SLOT, restart: AutoMerchantV5 }), 60000);
     return;
@@ -195,6 +195,9 @@ try {
           }
           continue;
         }
+        // Sean 2026-12-18: mistletoe focus - he exchanges mistletoes with Mass Exchange++ and nothing else (no rounds, no stand); only the Grinch event overrides it (lib/mistletoe.js).
+        // Jobs from the Rangers (above) still go first; with the Grinch live this returns false and the Grinch rule below applies.
+        if (AL.mistletoe.on() && (await AL.mistletoe.step({ say, travel, alive, merchant: true, label: (t) => sm(t) }))) continue;
         // Sean 2026-12-08: while the Grinch is live no run at all (bank, shop, rounds): he stays at the stand so he can take the party's inventory and drops at once
         if (CFG.GRINCH_STAY && grinch_live() && !(stock_low() && now() - S.last_poor > CFG.SHOP_RETRY_MS && now() - S.last_shop_fail > CFG.SHOP_RETRY_MS)) {
           const mt = SCHED.tasks.find((t) => /^mluck/.test(t.name) && t.due()); // the town Merchant's Luck is for the party: still cast

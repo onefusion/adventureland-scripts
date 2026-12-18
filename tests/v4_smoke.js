@@ -169,7 +169,7 @@ function make_char(world, name, o, script, overrides) {
   }
   sb.game_log = (m) => world.log(name, m);
   sb.set_message = () => {}; ch.buttons = {}; sb.add_top_button = (id, label, fn) => { ch.buttons[id] = fn; ch.button_labels = ch.button_labels || {}; ch.button_labels[id] = label; };
-  sb.get = (k) => world.store[name + ":" + k]; sb.set = (k, v) => { world.store[name + ":" + k] = v; };
+  sb.get = (k) => (k === "mistletoe_focus" && !((name + ":" + k) in world.store) ? "off" : world.store[name + ":" + k]); sb.set = (k, v) => { world.store[name + ":" + k] = v; };
   sb.setTimeout = (fn, ms) => world.clock.set(fn, ms); sb.setInterval = (fn, ms) => world.clock.every(fn, ms);
   sb.clearInterval = (id) => world.clock.clear(id); sb.clearTimeout = sb.clearInterval;
   sb.Date = { now: () => world.clock.t, parse: Date.parse };
@@ -3819,7 +3819,7 @@ T("BKW1 bank watchdog: a Ranger that sits in the bank map for more than 10 s wit
 T("RS1 ranger step table: the brain loop runs its steps in the v4 order (guards against an accidental reorder)", async (w) => {
   if (!IS_R5) return skip_r4;
   const got = [...RANGER_SRC.matchAll(/step_add\(\{ name: "(\w+)"/g)].map((x) => x[1]).join(",");
-  const want = "survive,boar,retreat,grouptrip,standhand,danger,destroy,courier,ladder,housekeeping,defend,grouphold,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
+  const want = "survive,mistletoe,boar,retreat,grouptrip,standhand,danger,destroy,courier,ladder,housekeeping,defend,grouphold,luck,escort,follower,boss,hunt,goal,fight"; // safety first (survive, need ladder), then the party/boss/hunt/goal chain, fight is the fallback
   return [[got === want, "order is " + got]];
 });
 T("RS2 ranger step table: set(\"ranger_status\",\"1\") prints which step used the loop and clears the key", async (w) => {
@@ -4828,6 +4828,51 @@ T("CR4 cruise: the lead Ranger is capped to the Priest's speed when calm and lif
   E.m8 = { id: "m8", type: "monster", mtype: "bee", x: 420, y: 1066, map: R_.sb.character.map, hp: 100, max_hp: 100, target: ROSTER.ranger.name, visible: true, dead: false };
   await w.clock.run(4);
   return [[capped === 52, "capped: " + JSON.stringify(R_.cruise)], [(R_.cruise || []).slice(-1)[0] === 500, "lifted when attacked: " + JSON.stringify(R_.cruise)]];
+});
+// ---- MISTLETOE FOCUS (Sean 2026-12-18): all four characters exchange mistletoes; only the Grinch event overrides it ----------------------------------
+const mis_on = (w, who) => { w.store[who + ":mistletoe_focus"] = ""; };
+const mis_ex = (ch) => ch.exchanges.filter((e) => e.name === "mistletoe");
+T("MIS1 mistletoe focus, Merchant: stack out of the bank, 30 exchanges at Faith with Mass Exchange++ before each one, rewards banked", async (w) => {
+  w.bank.items0.push({ name: "mistletoe", q: 100 });
+  w.G.skills = Object.assign({}, w.G.skills, { massexchangepp: { level: 70, mp: 200, cooldown: 50, duration: 10000 } });
+  mis_on(w, "Goodies");
+  const m = merchant_char(w, { gold: 5000, level: 80, mp: 4000, max_mp: 4000 });
+  const casts = []; m.sb.use_skill = (n) => { casts.push(n); return Promise.resolve({}); };
+  await w.clock.run(900);
+  const inbank = (n) => w.bank.items0.filter((x) => x && x.name === n).reduce((a, x) => a + (x.q || 1), 0);
+  const inbag = (n) => m.items.filter((x) => x && x.name === n).reduce((a, x) => a + (x.q || 1), 0);
+  return [[mis_ex(m).length >= 30, "exchanged " + mis_ex(m).length],
+    [mis_ex(m).every((e) => e.map === "winter_inn"), "all at Faith in winter_inn"],
+    [casts.filter((n) => n === "massexchangepp").length >= mis_ex(m).length, "Mass Exchange++ cast before every exchange: " + casts.length + " casts, " + mis_ex(m).length + " exchanges"],
+    [inbank("mistletoe") + inbag("mistletoe") + mis_ex(m).length === 100, "no mistletoe lost: bank " + inbank("mistletoe") + " bag " + inbag("mistletoe")],
+    [inbank("hotchocolate") + inbag("hotchocolate") === mis_ex(m).length, "every reward banked or still in the bag: " + inbank("hotchocolate") + "+" + inbag("hotchocolate")],
+    [logged(w, "Goodies", /Mistletoe: exchanged 30 in/), "batch summary logged"]];
+});
+T("MIS2 mistletoe focus: the Grinch event overrides it (live near the post: no exchanges), and it resumes 90 s after the last sign of him", async (w) => {
+  w.bank.items0.push({ name: "mistletoe", q: 100 });
+  mis_on(w, "Goodies");
+  const m = merchant_char(w, { gold: 5000, level: 80 });
+  m.sb.parent.S = { grinch: { live: true, map: "main", x: -100, y: 20, hp: 1000, max_hp: 3000000 } };
+  await w.clock.run(400);
+  const during = mis_ex(m).length;
+  m.sb.parent.S = {};
+  await w.clock.run(60);
+  const soon = mis_ex(m).length;
+  await w.clock.run(900);
+  return [[during === 0, "no exchange while the Grinch is live: " + during], [soon === 0, "still waiting inside the 90 s after the last sign: " + soon], [mis_ex(m).length >= 30, "resumed afterwards: " + mis_ex(m).length], [logged(w, "Goodies", /Mistletoe focus paused: the Grinch event is on/), "pause logged"], [logged(w, "Goodies", /Mistletoe focus resumes/), "resume logged"]];
+});
+T("MIS3 mistletoe focus, Ranger: exchanges the mistletoes in the bag at Faith, sells the junk rewards at Gabriel, ends by itself when none are left", async (w) => {
+  mis_on(w, ROSTER.ranger.name);
+  const r = ranger_char(w, {}, [["hpot1", 10], ["mpot1", 10], ["mistletoe", 35]]);
+  await w.clock.run(900);
+  return [[mis_ex(r).length === 35, "exchanged all 35: " + mis_ex(r).length], [mis_ex(r).every((e) => e.map === "winter_inn"), "at Faith"], [logged(w, ROSTER.ranger.name, /Mistletoe focus ends: no mistletoes left/), "focus ends when the bank and bag are empty"]];
+});
+T("MIS4 mistletoe focus off (set mistletoe_focus off): nothing is exchanged", async (w) => {
+  w.bank.items0.push({ name: "mistletoe", q: 100 });
+  w.store["Goodies:mistletoe_focus"] = "off";
+  const m = merchant_char(w, { gold: 5000, level: 80 });
+  await w.clock.run(600);
+  return [[!logged(w, "Goodies", /Mistletoe focus is ON/), "the focus never started"], [!logged(w, "Goodies", /Mistletoe: (took|exchanged)/), "no focus work at all (the old scheduled exchange round may still run)"]];
 });
 // ----------------------------------------------------------------------------------------------------------------
 (async () => {
