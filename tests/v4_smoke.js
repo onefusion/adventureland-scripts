@@ -4874,6 +4874,19 @@ T("MIS4 mistletoe focus off (set mistletoe_focus off): nothing is exchanged", as
   await w.clock.run(600);
   return [[!logged(w, "Goodies", /Mistletoe focus is ON/), "the focus never started"], [!logged(w, "Goodies", /Mistletoe: (took|exchanged)/), "no focus work at all (the old scheduled exchange round may still run)"]];
 });
+T("MIS5 mistletoe focus rewards: Santa's Belt (gear) is sold at Gabriel; Mearring, Primordial Essence, scroll1 / cscroll1 / scroll3 / cscroll3 are banked", async (w) => {
+  w.G.items.santasbelt = { g: 640000, type: "belt" }; w.G.items.mearring = { g: 12000000, type: "earring" }; w.G.items.armorbox = { g: 1, type: "box" }; w.G.items.weaponbox = { g: 1, type: "box" }; w.G.items.offering = { g: 27420000, type: "offering", s: 9999 };
+  for (const n of ["scroll1", "cscroll1", "scroll3", "cscroll3"]) w.G.items[n] = { g: 1000, type: "uscroll", s: 9999 };
+  mis_on(w, ROSTER.ranger.name);
+  const r = ranger_char(w, {}, [["hpot1", 10], ["mpot1", 10], ["mistletoe", 10]]);
+  r.items[10] = { name: "santasbelt", level: 0 }; r.items[11] = { name: "mearring", level: 0 }; r.items[12] = { name: "offering", q: 1 };
+  r.items[13] = { name: "scroll1", q: 2 }; r.items[14] = { name: "cscroll1", q: 2 }; r.items[15] = { name: "scroll3", q: 1 }; r.items[16] = { name: "cscroll3", q: 1 }; r.items[17] = { name: "armorbox", q: 1 }; r.items[18] = { name: "weaponbox", q: 1 };
+  await w.clock.run(900);
+  const inbank = (n) => w.bank.items0.some((x) => x && x.name === n);
+  const inbag = (n) => r.items.some((x) => x && x.name === n);
+  return [[!inbag("santasbelt") && !inbank("santasbelt"), "Santa's Belt sold, not banked"], [r.gold > 10000, "gold went up: " + r.gold],
+    [["mearring", "offering", "scroll1", "cscroll1", "scroll3", "cscroll3", "armorbox", "weaponbox"].every((n) => inbank(n)), "banked: " + w.bank.items0.filter(Boolean).map((x) => x.name).join(",")]];
+});
 // ----------------------------------------------------------------------------------------------------------------
 (async () => {
   if (process.env.DUMP_LOGS && !process.env.SHARD) fs.writeFileSync(process.env.DUMP_LOGS, "");
