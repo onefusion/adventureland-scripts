@@ -275,6 +275,12 @@ AL.mistletoe = (function () {
     const stored = await bank_deposit(ctx);
     if (stored) ctx.say("Mistletoe: stored " + stored + " reward stack(s) / item(s) in the bank");
     const stacks = bank_stacks(CFG.ITEM);
+    if (!stacks.length && (M.empty_reads = (M.empty_reads || 0) + 1) < 3) {
+      // an empty read right after walking in can be a bank that is not fully loaded: look again twice (20 s apart) before the mode ends for good
+      ctx.say("Mistletoe: no mistletoe stack in the bank (check " + M.empty_reads + " of 3) - looking again in 20 s", "#E0A040");
+      M.pause_until = now() + 20000;
+      return false;
+    }
     if (!stacks.length) {
       M.fin = true;
       const msg = "Mistletoe focus ends: no mistletoes left in the bank or the bag (" + M.total + " exchanged by me). Back to normal work.";
@@ -282,6 +288,7 @@ AL.mistletoe = (function () {
       try { console.log("[" + character.name + "] " + msg); } catch (e) {}
       return false;
     }
+    M.empty_reads = 0;
     stacks.sort((a, b) => a.pack.localeCompare(b.pack, undefined, { numeric: true }) || a.i - b.i);
     const k = who_index() % stacks.length; // each character starts at its own stack
     const order = stacks.slice(k).concat(stacks.slice(0, k));
