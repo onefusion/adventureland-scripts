@@ -1,4 +1,5 @@
 // ============================== AL.mistletoe: all four characters exchange mistletoes (Sean 2026-12-18) ==============================
+// Sean 2026-12-20: CFG.MODES = candy canes at Santa (winterland) first, then the mistletoes left over at Faith; the same cycle for each. set("mistletoe_first","mistletoe") starts with the mistletoes.
 // The winter event vendors go away when the event ends and Sean holds over 35,000 mistletoes. For now every character (Goodies, SexyDexy, SexyWexy, SexyHexy)
 // drops what it is doing and works through them. The ONLY thing that overrides this is the Grinch event: while he is up near town the scripts behave
 // as before (the party waits at the post and shoots him, the Merchant stays at his stand), and the mistletoe work resumes RESUME_MS after the last sign of him.
@@ -17,9 +18,16 @@ AL.mistletoe = (function () {
   const { now, d2, call, wait } = AL;
   const CFG = {
     ENABLED: true,
-    ITEM: "mistletoe",
-    NPC: "mistletoe", // Faith
-    NPC_FALLBACK: { map: "winter_inn", x: 94, y: -181 },
+    // Sean 2026-12-20: the mistletoes are mostly done; now the Candy Canes go to Santa first, then whatever mistletoes are left go to Faith. A mode ends (and the next starts)
+    // when the bank and the bag hold none of its item; ITEM / NPC / NPC_FALLBACK / VENDOR always hold the current mode.
+    MODES: [
+      { item: "candycane", npc: "santa", vendor: "Santa", fallback: { map: "winterland", x: 1242, y: -1631 } },
+      { item: "mistletoe", npc: "mistletoe", vendor: "Faith", fallback: { map: "winter_inn", x: 94, y: -181 } },
+    ],
+    ITEM: "candycane",
+    NPC: "santa",
+    VENDOR: "Santa",
+    NPC_FALLBACK: { map: "winterland", x: 1242, y: -1631 },
     BATCH: 30, // exchanges per visit = bag slots kept free for the rewards
     SELL_NPC: "basics", // Gabriel
     SELL_FALLBACK: { map: "main", x: -89, y: -165 },
@@ -27,7 +35,7 @@ AL.mistletoe = (function () {
     // all other gear is sold to Gabriel (the winter sets, Santa's Belt, Mooncake Shield, Angel Wings, Super Mittens, anything new of a gear type). Not gear, so still banked:
     // Raw Emerald (it is exchanged at Xyn), Hot Chocolate, Eggnog.
     SELL_REWARDS: ["warmscarf", "snowball", "candycanesword", "ornamentstaff", "merry", "rednose", "xmashat", "xmasshoes", "xmassweater", "xmaspants", "mittens", "santasbelt", "mshield", "angelwings", "supermittens"],
-    KEEP_REWARDS: ["mearring", "offering", "scroll1", "cscroll1", "scroll3", "cscroll3", "armorbox", "weaponbox", "gem0", "hotchocolate", "eggnog"], // put in the bank
+    KEEP_REWARDS: ["mearring", "offering", "scroll1", "cscroll1", "scroll3", "cscroll3", "armorbox", "weaponbox", "northstar", "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "gem0", "hotchocolate", "eggnog"], // put in the bank
     GEAR_TYPES: ["helmet", "chest", "pants", "gloves", "shoes", "cape", "ring", "earring", "amulet", "belt", "orb", "weapon", "shield", "source", "quiver", "misc_offhand", "throw"],
     POST: { map: "main", x: -110, y: 15 }, // the Grinch's post (same as the Ranger's SAFE_SPOT)
     POST_RADIUS: 600,
@@ -258,6 +266,18 @@ AL.mistletoe = (function () {
     return n;
   }
   // true = a stack is in the bag now; false = none could be had (M.fin or a pause is set when that is final / temporary)
+  // the current item is used up: the next one in CFG.MODES, false when there is none
+  function next_mode(ctx) {
+    const i = CFG.MODES.findIndex((m) => m.item === CFG.ITEM);
+    const m = CFG.MODES[i + 1];
+    if (!m) return false;
+    CFG.ITEM = m.item; CFG.NPC = m.npc; CFG.VENDOR = m.vendor; CFG.NPC_FALLBACK = m.fallback;
+    M.empty_reads = 0; M.fetch_fail = 0; M.pause_until = 0;
+    const msg = "Mistletoe focus: no more " + CFG.MODES[i].item + "s - now the " + m.item + "s go to " + m.vendor;
+    ctx.say(msg, "#5BCB5B");
+    try { console.log("[" + character.name + "] " + msg); } catch (e) {}
+    return true;
+  }
   async function fetch_stack(ctx) {
     if (ctx.label) ctx.label("Mistletoe: taking a stack out of the bank");
     const r = character.map === "bank" ? {} : await guarded(() => ctx.travel("bank", CFG.TRAVEL_MS, "mistletoe: the bank"));
@@ -281,9 +301,10 @@ AL.mistletoe = (function () {
       M.pause_until = now() + 20000;
       return false;
     }
+    if (!stacks.length && !bag_q(CFG.ITEM) && next_mode(ctx)) return true; // that item is done: the next mode starts
     if (!stacks.length) {
       M.fin = true;
-      const msg = "Mistletoe focus ends: no mistletoes left in the bank or the bag (" + M.total + " exchanged by me). Back to normal work.";
+      const msg = "Mistletoe focus ends: no " + CFG.ITEM + "s left in the bank or the bag (" + M.total + " exchanged by me). Back to normal work.";
       ctx.say(msg, "#5BCB5B");
       try { console.log("[" + character.name + "] " + msg); } catch (e) {}
       return false;
@@ -299,7 +320,7 @@ AL.mistletoe = (function () {
       const ok = await call(() => wait_for(() => bag_q(CFG.ITEM) > before, 4000));
       if (!res.failed && !ok.failed) {
         M.fetch_fail = 0;
-        ctx.say("Mistletoe: took " + (bag_q(CFG.ITEM) - before) + " mistletoes out of the bank (" + st.pack + " slot " + st.i + "), " + bag_q(CFG.ITEM) + " in the bag", "#5BCB5B");
+        ctx.say("Mistletoe: took " + (bag_q(CFG.ITEM) - before) + " " + CFG.ITEM + " out of the bank (" + st.pack + " slot " + st.i + "), " + bag_q(CFG.ITEM) + " in the bag", "#5BCB5B");
         return true;
       }
     }
@@ -351,7 +372,7 @@ AL.mistletoe = (function () {
     const faith = place(CFG.NPC, CFG.NPC_FALLBACK);
     const free = free_slots();
     const want = Math.min(CFG.BATCH, bag_q(CFG.ITEM), free - 1);
-    if (want < CFG.MIN_BATCH) {
+    if (free - 1 < CFG.MIN_BATCH) { // (only a lack of bag room waits: a few mistletoes left over are exchanged all the same)
       if (!M.said.room || now() - M.said.room > 600000) {
         M.said.room = now();
         ctx.say("Mistletoe: only " + free + " free bag slots - waiting (needs " + (CFG.MIN_BATCH + 1) + "; free some space or store things in the bank)", "#CF575F");
@@ -359,14 +380,14 @@ AL.mistletoe = (function () {
       M.pause_until = now() + 120000;
       return false;
     }
-    if (want < CFG.BATCH && (!M.said.small || now() - M.said.small > 600000)) {
+    if (want < CFG.BATCH && want < bag_q(CFG.ITEM) && (!M.said.small || now() - M.said.small > 600000)) {
       M.said.small = now();
       ctx.say("Mistletoe: only " + free + " free bag slots - exchanging " + want + " at a time instead of " + CFG.BATCH, "#E0A040");
     }
-    if (ctx.label) ctx.label("Mistletoe: exchanging at Faith");
-    const r = await go(ctx, faith, "mistletoe: Faith");
+    if (ctx.label) ctx.label("Mistletoe: exchanging at " + CFG.VENDOR);
+    const r = await go(ctx, faith, "mistletoe: " + CFG.VENDOR);
     if (r.failed) {
-      ctx.say("Mistletoe: could not reach Faith: " + r.reason, "#CF575F");
+      ctx.say("Mistletoe: could not reach " + CFG.VENDOR + ": " + r.reason, "#CF575F");
       M.pause_until = now() + CFG.RETRY_MS;
       return false;
     }
@@ -459,6 +480,10 @@ AL.mistletoe = (function () {
     }
     if (!M.started) {
       M.started = true;
+      try { // set("mistletoe_first", "mistletoe") starts with that item instead of the first one of CFG.MODES
+        const f = String(get("mistletoe_first") || "");
+        for (let k = 0; f && CFG.ITEM !== f && k < CFG.MODES.length; k++) if (!next_mode({ say: () => {} })) break;
+      } catch (e) {}
       const msg = "Mistletoe focus is ON: only the Grinch event interrupts it (set(\"mistletoe_focus\",\"off\") stops it). " + CFG.BATCH + " exchanges per visit" + (ctx.merchant ? ", Mass Exchange++ before every exchange" : "");
       ctx.say(msg, "#51D2E1");
       try { console.log("[" + character.name + "] " + msg); } catch (e) {}

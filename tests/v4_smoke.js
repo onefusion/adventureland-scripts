@@ -4830,7 +4830,7 @@ T("CR4 cruise: the lead Ranger is capped to the Priest's speed when calm and lif
   return [[capped === 52, "capped: " + JSON.stringify(R_.cruise)], [(R_.cruise || []).slice(-1)[0] === 500, "lifted when attacked: " + JSON.stringify(R_.cruise)]];
 });
 // ---- MISTLETOE FOCUS (Sean 2026-12-18): all four characters exchange mistletoes; only the Grinch event overrides it ----------------------------------
-const mis_on = (w, who) => { w.store[who + ":mistletoe_focus"] = ""; };
+const mis_on = (w, who, first) => { w.store[who + ":mistletoe_focus"] = ""; w.store[who + ":mistletoe_first"] = first === undefined ? "mistletoe" : first; }; // (the scenarios MIS1-MIS5 start with the mistletoes; MIS6 uses the real default, the candy canes)
 const mis_ex = (ch) => ch.exchanges.filter((e) => e.name === "mistletoe");
 T("MIS1 mistletoe focus, Merchant: stack out of the bank, 30 exchanges at Faith with Mass Exchange++ before each one, rewards banked", async (w) => {
   w.bank.items0.push({ name: "mistletoe", q: 100 });
@@ -4866,6 +4866,15 @@ T("MIS3 mistletoe focus, Ranger: exchanges the mistletoes in the bag at Faith, s
   const r = ranger_char(w, {}, [["hpot1", 10], ["mpot1", 10], ["mistletoe", 35]]);
   await w.clock.run(900);
   return [[mis_ex(r).length === 35, "exchanged all 35: " + mis_ex(r).length], [mis_ex(r).every((e) => e.map === "winter_inn"), "at Faith"], [logged(w, ROSTER.ranger.name, /Mistletoe focus ends: no mistletoes left/), "focus ends when the bank and bag are empty"]];
+});
+T("MIS6 candy cane focus: the candy canes go to Santa first (the default), then the mistletoes left over go to Faith, then it ends", async (w) => {
+  mis_on(w, ROSTER.ranger.name, "");
+  const r = ranger_char(w, {}, [["hpot1", 10], ["mpot1", 10], ["candycane", 12], ["mistletoe", 3]]);
+  await w.clock.run(1500);
+  const ex = (n) => r.exchanges.filter((e) => e.name === n);
+  return [[ex("candycane").length === 12, "12 candy canes exchanged: " + ex("candycane").length], [ex("candycane").every((e) => e.map === "winterland" && e.x > 1000), "at Santa"],
+    [ex("mistletoe").length === 3 && ex("mistletoe").every((e) => e.map === "winter_inn"), "the 3 left-over mistletoes at Faith: " + ex("mistletoe").length],
+    [logged(w, ROSTER.ranger.name, /no more candycanes - now the mistletoes go to Faith/), "switch logged"], [logged(w, ROSTER.ranger.name, /Mistletoe focus ends: no mistletoes left/), "ends"]];
 });
 T("MIS4 mistletoe focus off (set mistletoe_focus off): nothing is exchanged", async (w) => {
   w.bank.items0.push({ name: "mistletoe", q: 100 });
