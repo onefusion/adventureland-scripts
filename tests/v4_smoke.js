@@ -4830,7 +4830,7 @@ T("CR4 cruise: the lead Ranger is capped to the Priest's speed when calm and lif
   return [[capped === 52, "capped: " + JSON.stringify(R_.cruise)], [(R_.cruise || []).slice(-1)[0] === 500, "lifted when attacked: " + JSON.stringify(R_.cruise)]];
 });
 // ---- MISTLETOE FOCUS (Sean 2026-12-18): all four characters exchange mistletoes; only the Grinch event overrides it ----------------------------------
-const mis_on = (w, who, first) => { w.store[who + ":mistletoe_focus"] = ""; w.store[who + ":mistletoe_first"] = first === undefined ? "mistletoe" : first; }; // (the scenarios MIS1-MIS5 start with the mistletoes; MIS6 uses the real default, the candy canes)
+const mis_on = (w, who, first) => { w.store[who + ":mistletoe_focus"] = "on"; w.store[who + ":mistletoe_first"] = first === undefined ? "mistletoe" : first; }; // (the scenarios MIS1-MIS5 start with the mistletoes; MIS6 uses the real default, the candy canes)
 const mis_ex = (ch) => ch.exchanges.filter((e) => e.name === "mistletoe");
 T("MIS1 mistletoe focus, Merchant: stack out of the bank, 30 exchanges at Faith with Mass Exchange++ before each one, rewards banked", async (w) => {
   w.bank.items0.push({ name: "mistletoe", q: 100 });

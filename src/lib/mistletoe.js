@@ -12,7 +12,7 @@
 //   3. walk to Faith (npc "mistletoe", winter_inn) and exchange BATCH (30) mistletoes: one exchange gives one reward and up to 30 non-stackable rewards can land, so
 //      30 is what the bag is kept free for. The Merchant casts Mass Exchange++ before EVERY exchange (-90% time of the next one, 200 MP, 50 ms cooldown).
 //   4. back to 1.
-// Switch off from the game console:  set("mistletoe_focus", "off")   (back on: set("mistletoe_focus", "")).  Ends by itself when the bank and the bag hold no mistletoes.
+// OFF by default since 2026-12-21. Switch on from the game console:  set("mistletoe_focus", "on")   (off again: set("mistletoe_focus", "off")).  Ends by itself when the bank and the bag hold no mistletoes.
 AL.mistletoe = (function () {
   "use strict";
   const { now, d2, call, wait } = AL;
@@ -63,10 +63,11 @@ AL.mistletoe = (function () {
   function on() {
     if (!CFG.ENABLED || M.fin) return false;
     try {
+      // Sean 2026-12-21: the winter drops are processed - the focus is OFF unless set("mistletoe_focus", "on") is run in that character's console (it lasts across reloads)
       const v = String(get("mistletoe_focus") || "").toLowerCase();
-      if (v === "off" || v === "0" || v === "false" || v === "no" || v === "none") return false;
+      return v === "on" || v === "1" || v === "true" || v === "yes";
     } catch (e) {}
-    return true;
+    return false;
   }
   // Grinch event: he is live on the server near the post, or in view, or was this long ago
   function grinch_active() {
