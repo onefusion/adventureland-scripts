@@ -4876,6 +4876,15 @@ T("MIS6 candy cane focus: the candy canes go to Santa first (the default), then 
     [ex("mistletoe").length === 3 && ex("mistletoe").every((e) => e.map === "winter_inn"), "the 3 left-over mistletoes at Faith: " + ex("mistletoe").length],
     [logged(w, ROSTER.ranger.name, /no more candycanes - now the mistletoes go to Faith/), "switch logged"], [logged(w, ROSTER.ranger.name, /Mistletoe focus ends: no mistletoes left/), "ends"]];
 });
+T("MIS7 mistletoe focus, Merchant with a nearly full bag: the normal routine (bank / tidy / compound) gets 10 min first, no exchange meanwhile", async (w) => {
+  w.bank.items0.push({ name: "mistletoe", q: 100 });
+  mis_on(w, "Goodies");
+  const m = merchant_char(w, { gold: 5000, level: 80, mp: 4000, max_mp: 4000 });
+  for (let i = 0; i < m.isize; i++) if (!m.items[i]) m.items[i] = { name: "dexbelt", level: 0 };
+  for (let i = 0; i < 8; i++) m.items[m.isize - 1 - i] = null;
+  await w.clock.run(400);
+  return [[logged(w, "Goodies", /normal bank \/ tidy \/ compound routine runs for 10 min/), "gives way to the normal loop and says so"], [!logged(w, "Goodies", /Mistletoe: (took|exchanged)/), "the focus itself exchanged nothing during the window (his normal exchange round may)"]];
+});
 T("MIS4 mistletoe focus off (set mistletoe_focus off): nothing is exchanged", async (w) => {
   w.bank.items0.push({ name: "mistletoe", q: 100 });
   w.store["Goodies:mistletoe_focus"] = "off";

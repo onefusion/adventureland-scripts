@@ -51,6 +51,9 @@ AL.mistletoe = (function () {
     MAX_FAILS: 3, // exchanges in a row that fail: the visit ends and is retried after RETRY_MS
     RETRY_MS: 60000,
     TRAVEL_MS: 240000, // a walk from the farm to the bank or Winterland can take minutes (the scripts' default timeouts are 60-90 s)
+    HOUSEKEEP_FREE: 12, // Merchant: fewer free bag slots than this (after the rewards are sold) = too full for useful batches
+    HOUSEKEEP_MS: 10 * 60000, // Merchant: with fewer than HOUSEKEEP_FREE free bag slots (a bag of belts to compound, ...) the focus gives way to his normal loop (bank, tidy, compound, upgrades) this long
+    HOUSEKEEP_GAP_MS: 5 * 60000, // ... and then runs on its own at least this long before it gives way again
     MIN_BATCH: 5, // with fewer free bag slots than this plus one the character says so and waits
   };
 
@@ -474,6 +477,7 @@ AL.mistletoe = (function () {
       M.grinch_said = false;
       ctx.say("Mistletoe focus resumes (no sign of the Grinch)", "#51D2E1");
     }
+    if (ctx.merchant && now() < (M.yield_until || 0)) return false; // housekeeping window: the Merchant's normal loop runs
     if (now() < M.pause_until) {
       await wait(1000); // a pause after a problem: stand still (the log says why) instead of going back to farming
       return true;
@@ -493,6 +497,15 @@ AL.mistletoe = (function () {
       if (sell_slots(ctx).length) {
         await sell_trip(ctx);
         return true;
+      }
+      // 1b) Merchant: not enough bag room for a full batch - his normal loop (tidy, bank, compound, upgrade) makes room first
+      if (ctx.merchant && now() >= (M.yield_ok || 0) && free_slots() < CFG.HOUSEKEEP_FREE && !keep_slots().length) { // (rewards that belong in the bank are stored first, below)
+        M.yield_until = now() + CFG.HOUSEKEEP_MS;
+        M.yield_ok = M.yield_until + CFG.HOUSEKEEP_GAP_MS;
+        const msg = "Mistletoe focus: only " + free_slots() + " free bag slots - the normal bank / tidy / compound routine runs for " + Math.round(CFG.HOUSEKEEP_MS / 60000) + " min to make room";
+        ctx.say(msg, "#E0A040");
+        try { console.log("[" + character.name + "] " + msg); } catch (e) {}
+        return false;
       }
       // 2) mistletoes in the bag, with room for the rewards: exchange; rewards that stay (Raw Emerald, ...) are banked when the room runs short
       if (bag_q(CFG.ITEM) > 0) {
